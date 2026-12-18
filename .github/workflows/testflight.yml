@@ -1,6 +1,8 @@
 name: testflight
 
 # Signed build → TestFlight. Runs on every `v*` tag (and by hand).
+# renew.yml starts it too, to re-send the newest release before its TestFlight
+# build runs out (builds expire 90 days after upload).
 #
 # Needs six repository secrets, all written by `scripts/setup_signing.py`:
 #   ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY   – App Store Connect API key
@@ -21,6 +23,10 @@ on:
         description: "Wersja (np. 1.0.0); puste = 0.0.<build>"
         required: false
         default: ""
+      ref:
+        description: "Tag lub gałąź z kodem do zbudowania; puste = ta, z której startuje workflow"
+        required: false
+        default: ""
 
 concurrency:
   group: testflight-${{ github.ref }}
@@ -31,7 +37,8 @@ permissions:
 
 jobs:
   testflight:
-    runs-on: macos-26
+    # Xcode 27 image — iOS 27 SDK, required by App Store Connect from April 2027.
+    runs-on: xcode-27
     timeout-minutes: 40
     env:
       SCHEME: MojLibrus
@@ -42,27 +49,37 @@ jobs:
       PROFILE_NAME: Dzienniczek App Store
       WIDGET_PROFILE_NAME: Dzienniczek Widget App Store
     steps:
+      # An empty `ref` checks out whatever triggered the run (the tag, or main).
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.inputs.ref }}
 
+      # Pinned on purpose: `latest-stable` may pick up a release candidate, and a
+      # renewal build must come out of the same toolchain as the build it replaces.
       - name: Select Xcode
         uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: latest-stable
+          xcode-version: "27.2"
 
       - name: Install tools
         run: brew install xcodegen xcbeautify
 
       - name: Compute version
         id: ver
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
         run: |
           BUILD=$(( GITHUB_RUN_NUMBER + 1000 ))
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             VERSION="${GITHUB_REF#refs/tags/v}"
-          elif [[ -n "${{ github.event.inputs.version }}" ]]; then
-            VERSION="${{ github.event.inputs.version }}"
+          elif [[ -n "$INPUT_VERSION" ]]; then
+            VERSION="$INPUT_VERSION"
           else
             VERSION="0.0.${BUILD}"
+          fi
+          if [[ ! "$VERSION" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]]; then
+            echo "::error::wersja '$VERSION' nie wygląda jak 1.2.3"; exit 1
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "build=$BUILD" >> "$GITHUB_OUTPUT"

@@ -1,0 +1,84 @@
+name: renew
+
+# TestFlight builds expire 90 days after upload. Once a week this checks how old
+# the newest successful testflight.yml run is and, past MAX_AGE_DAYS, re-sends
+# the newest release tag: same code, same version, new build number. Testers
+# keep a working app without anyone having to remember the date, and a release
+# made by hand in the meantime simply pushes the next renewal back.
+#
+# GitHub switches scheduled workflows off in a public repository after 60 days
+# without repository activity. The first step re-enables this workflow on every
+# run to keep it going. If it gets disabled anyway, GitHub e-mails the owner
+# first, and "Enable workflow" in the Actions tab brings it back.
+
+on:
+  schedule:
+    - cron: "17 4 * * 1" # Mondays, 04:17 UTC
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Odnów teraz, bez sprawdzania wieku buildu"
+        type: boolean
+        default: false
+
+concurrency:
+  group: renew
+  cancel-in-progress: false
+
+permissions:
+  actions: write # re-enable itself and start testflight.yml
+  contents: read
+
+jobs:
+  renew:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      # Weekly checks mean the renewal lands 60–66 days after the last build,
+      # which leaves over three weeks (and three more tries) before day 90.
+      MAX_AGE_DAYS: "60"
+      FORCE: ${{ github.event.inputs.force }}
+    steps:
+      - name: Keep the schedule alive
+        run: gh api -X PUT "repos/$REPO/actions/workflows/renew.yml/enable" --silent
+
+      - name: Re-send the newest release when its build is getting old
+        run: |
+          set -euo pipefail
+
+          busy=$(gh run list -R "$REPO" --workflow testflight.yml --limit 20 \
+            --json status --jq '[.[] | select(.status != "completed")] | length')
+          if [ "$busy" -gt 0 ]; then
+            echo "testflight.yml właśnie pracuje — nic do zrobienia."
+            exit 0
+          fi
+
+          last=$(gh run list -R "$REPO" --workflow testflight.yml --status success --limit 1 \
+            --json createdAt --jq '.[0].createdAt // empty')
+          if [ -z "$last" ]; then
+            echo "::error::brak udanego przebiegu testflight.yml — nie wiadomo, co odnawiać"
+            exit 1
+          fi
+          age_days=$(( ( $(date -u +%s) - $(date -u -d "$last" +%s) ) / 86400 ))
+          echo "Ostatni udany build: $last, $age_days dni temu (próg: $MAX_AGE_DAYS)."
+          if [ "$FORCE" != "true" ] && [ "$age_days" -lt "$MAX_AGE_DAYS" ]; then
+            echo "Build jest świeży — nic do zrobienia."
+            exit 0
+          fi
+
+          tag=$(gh api "repos/$REPO/git/matching-refs/tags/v" --paginate --jq '.[].ref' \
+            | sed 's#^refs/tags/##' | { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true; } \
+            | sort -V | tail -n 1)
+          if [ -z "$tag" ]; then
+            echo "::error::brak tagu w postaci vX.Y.Z"
+            exit 1
+          fi
+          branch=$(gh api "repos/$REPO" --jq '.default_branch')
+
+          # The workflow file comes from the default branch (current runner and
+          # signing steps), the code from the tag (exactly what testers have).
+          echo "Odnawiam $tag: workflow z gałęzi $branch, kod z tagu."
+          gh workflow run testflight.yml -R "$REPO" --ref "$branch" \
+            -f version="${tag#v}" -f ref="$tag"

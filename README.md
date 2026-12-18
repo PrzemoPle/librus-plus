@@ -46,8 +46,14 @@ nikogo poza Tobą i GitHubem.
    *Developer* wystarczy), a gdy przyjmie zaproszenie — dodaj do grupy. Na
    telefonach: aplikacja **TestFlight** z App Store → zaproszenie z maila →
    *Zainstaluj*. Testy wewnętrzne nie przechodzą przez Beta App Review.
-6. **Odświeżanie.** Build TestFlight wygasa po 90 dniach — wystarczy nowy tag
-   (`v1.0.1`), TestFlight sam pokaże aktualizację.
+6. **Odświeżanie.** Build TestFlight wygasa po 90 dniach od wysłania. Pilnuje tego
+   workflow `renew.yml`: co poniedziałek sprawdza wiek ostatniego buildu i po 60 dniach
+   sam wysyła najnowszy tag jeszcze raz (ta sama wersja, nowy numer buildu) —
+   TestFlight pokaże aktualizację. Ręcznie: *Actions* → *renew* → *Run workflow*
+   z zaznaczonym „Odnów teraz” albo po prostu nowy tag. Gdy odnowienie się nie uda,
+   GitHub wyśle maila o nieudanym przebiegu; najczęstsze powody to nowa umowa do
+   zaakceptowania na koncie Apple Developer albo certyfikat i profile po terminie
+   (ważne rok — wtedy ponownie `scripts/setup_signing.py`).
 
 Workflow `build.yml` to tylko kontrola kompilacji i testów na każdy push (bez podpisu).
 
@@ -110,7 +116,7 @@ Aktualizacje: gdy wyjdzie nowa wersja, SideStore pokaże **Update** przy aplikac
 ## Jak to zbudować samemu
 
 `.xcodeproj` **nie jest** trzymany w repo — generuje go
-[XcodeGen](https://github.com/yonaskolb/XcodeGen) z `project.yml` na runnerze `macos-14`.
+[XcodeGen](https://github.com/yonaskolb/XcodeGen) z `project.yml` na runnerze `xcode-27` (Xcode 27.2, iOS 27 SDK).
 
 - **push na `main`** → CI buduje, testuje, wrzuca artefakt `MojLibrus-ipa`
 - **tag `v*`** → dodatkowo publikuje **Release** z `MojLibrus.ipa` i aktualizuje `apps.json`

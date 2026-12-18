@@ -20,6 +20,11 @@ Punkty 1–4 są w TestFlight od buildu 1.1.0 (1005), punkt 5 od 1.2.0 (1007), 1
 9. ~~**Karta „Najbliższy wpis w terminarzu” jest przyciskiem**~~ — przenosi do Terminarza, przewija do tego wpisu i podświetla go na dwie sekundy.
 10. ~~**Przesuwanie między dziećmi**~~ — poziome przesunięcie po treści ekranu pokazuje następne lub poprzednie dziecko, z przesunięciem ekranu w stronę gestu. Działa na Pulpicie, w Planie (na liście lekcji; nagłówek tygodnia nadal przewija tygodnie), Ocenach, Frekwencji, Terminarzu i Uwagach. Wiadomości i Ogłoszenia są wyłączone, bo ich wiersze mają własny gest przesunięcia. Oglądany tydzień planu zostaje ten sam po zmianie dziecka.
 
+## Utrzymanie (18.12.2026)
+
+- **Xcode 27.** Buildy powstają na runnerze `xcode-27` (Xcode 27.2, iOS 27 SDK). Apple od kwietnia 2027 nie przyjmuje buildów ze starszego SDK (ostrzeżenie ITMS-90725 przy buildzie 1010).
+- **Automatyczne odnawianie.** Build TestFlight żyje 90 dni; `renew.yml` co poniedziałek sprawdza wiek ostatniego buildu i po 60 dniach wysyła najnowszy tag ponownie. Pierwszy build wygasł 17.12.2026, bo nikt nie pilnował daty.
+
 ## Ustalenia
 
 - Kontakt w Ustawieniach i adres do opinii z TestFlight: przemyslaw@plewinski.pl.
