@@ -20,6 +20,43 @@ Punkty 1–4 są w TestFlight od buildu 1.1.0 (1005), punkt 5 od 1.2.0 (1007), 1
 9. ~~**Karta „Najbliższy wpis w terminarzu” jest przyciskiem**~~ — przenosi do Terminarza, przewija do tego wpisu i podświetla go na dwie sekundy.
 10. ~~**Przesuwanie między dziećmi**~~ — poziome przesunięcie po treści ekranu pokazuje następne lub poprzednie dziecko, z przesunięciem ekranu w stronę gestu. Działa na Pulpicie, w Planie (na liście lekcji; nagłówek tygodnia nadal przewija tygodnie), Ocenach, Frekwencji, Terminarzu i Uwagach. Wiadomości i Ogłoszenia są wyłączone, bo ich wiersze mają własny gest przesunięcia. Oglądany tydzień planu zostaje ten sam po zmianie dziecka.
 
+## Runda 3 — po przeglądzie z 25.12.2026
+
+Kolejność ustalona 25.12.2026. Robimy wersja po wersji; każda trafia do TestFlight osobno.
+
+### 1.3.3 — aplikacja nie może pokazywać nieprawdy
+
+11. **Plan zawsze świeży** — pobierany przy starcie, po zmianie dziecka i przy wejściu w Plan. Dopóki plan nie jest sprawdzony, Pulpit pisze „Sprawdzam plan”, a nie „Dziś nie ma lekcji”.
+12. **Dwie lekcje o tej samej godzinie** — obie widoczne z właściwą nazwą (np. Religia i Etyka).
+13. **Wiadomości od startu** — skrzynka pobierana przy uruchomieniu; „Brak wiadomości” dopiero po sprawdzeniu.
+14. **Awarie Librusa nie psują danych i nie są ukrywane** — nazwy przedmiotów i wagi ocen zapisane na telefonie, komunikat, czego nie udało się odświeżyć.
+15. **Zapis danych po wylogowaniu i ponownym zalogowaniu.**
+16. **Plakietka „NOWE”** znika po otwarciu ocen, a nie po wysłaniu powiadomienia.
+17. **Powiadomienie o zmianie sali.**
+18. **Hasło tylko wtedy, gdy trzeba** — błąd sieci nie uruchamia pełnego logowania; limit czasu na odpowiedź Librusa.
+19. **Drobne** — ekran logowania przewija się na małym telefonie, „sala gimn.” bez podwójnego słowa, stała kolejność przedmiotów we Frekwencji.
+20. **Odwołane lekcje i zastępstwa na Pulpicie**, wszystkie pozostałe lekcje zamiast czterech.
+21. **Czytelność** — ciemniejsze tła ocen w jasnym motywie, ciemne cyfry w ciemnym; liczby po polsku („3,57”, „waga 5”).
+
+### 1.4.0 — Pulpit rodzinny
+
+22. **Oboje dzieci na jednym ekranie** — godziny, pierwsza lekcja i zmiany.
+23. **Po lekcjach i w weekend plan na następny dzień szkolny**, ze sprawdzianami z Terminarza przy właściwej lekcji.
+24. **„Do przeczytania”** — nieprzeczytane wiadomości i ogłoszenia z tytułami, nad ocenami.
+25. **Wiadomości w dolnym pasku** dla nowych użytkowników.
+
+### 1.5.0 — wiadomości
+
+26. **Załączniki** — najpierw informacja „ma załącznik”, potem podgląd (potrzebna próbka strony z prawdziwego konta).
+27. **Pisanie odpowiedzi** — nie ginie po „Anuluj” i przesunięciu w dół, oryginał widoczny obok.
+28. **Czytanie** — linki, telefony i adresy do stuknięcia, „Spróbuj ponownie” przy nieudanej treści, przeczytane wiadomości bez internetu, dalsze strony skrzynki.
+29. **Stuknięcie w powiadomienie** otwiera właściwe dziecko i ekran.
+
+### Później
+
+30. **Czytelność, część druga** — najbledsza szarość, etykieta zastępstwa w dwóch liniach, „jutro” w Terminarzu, słowa zamiast skrótów we Frekwencji, większy tekst, opisy dla VoiceOver.
+31. **Technika** — tryb demo z przykładowymi danymi, testy pobierania i zapisu, widżet (wybór dziecka, ekran blokady, odświeżanie w tle), porządki, plik prywatności Apple.
+
 ## Utrzymanie (18.12.2026)
 
 - **Xcode 27.** Buildy powstają na runnerze `xcode-27` (Xcode 27.2, iOS 27 SDK). Apple od kwietnia 2027 nie przyjmuje buildów ze starszego SDK (ostrzeżenie ITMS-90725 przy buildzie 1010).
