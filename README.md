@@ -77,7 +77,7 @@ przez **SideStore / AltStore** darmowym Apple ID.
 
 | Ekran | Źródło danych |
 |---|---|
-| Pulpit — bieżąca/następna lekcja, dzisiejszy plan, ostatnie oceny, liczniki | agregacja |
+| Pulpit — **wszystkie dzieci na jednym ekranie**: godziny, zmiany w planie i sprawdziany, po lekcjach plan na następny dzień szkolny; niżej „Do przeczytania", nowe oceny i najbliższe wpisy | agregacja |
 | Oceny — wg przedmiotów, średnie ważone, filtr semestru, **kalkulator „co jeśli / ile potrzebuję"** | `api.librus.pl/2.0/Grades` |
 | Plan lekcji — tydzień, zastępstwa, odwołania, **zmiana sali**, skok do „dziś" | `.../2.0/Timetables` + `Classrooms` |
 | Frekwencja — podsumowanie % + wpisy, wg przedmiotów, filtr semestru | `.../2.0/Attendances` |
