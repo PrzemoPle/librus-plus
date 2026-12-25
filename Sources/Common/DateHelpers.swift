@@ -106,16 +106,29 @@ enum LibrusDate {
 
     static var today: Date { calendar.startOfDay(for: Date()) }
 
-    /// "HH:mm" -> minutes since midnight.
+    /// "HH:mm" -> minutes since midnight. The plan sends "08:00", Terminarz "10:40:00".
     static func minutesOfDay(_ hhmm: String) -> Int? {
         let parts = hhmm.split(separator: ":")
-        guard parts.count == 2, let h = Int(parts[0]), let m = Int(parts[1]) else { return nil }
+        guard (2...3).contains(parts.count), let h = Int(parts[0]), let m = Int(parts[1]) else { return nil }
         return h * 60 + m
     }
 
-    static var nowMinutesOfDay: Int {
-        let c = calendar.dateComponents([.hour, .minute], from: Date())
+    /// Minutes since midnight -> "8:05", the way a parent says it.
+    static func clock(_ minutes: Int) -> String {
+        "\(minutes / 60):\(String(format: "%02d", minutes % 60))"
+    }
+
+    /// Minutes since midnight at `date`.
+    static func minutes(of date: Date) -> Int {
+        let c = calendar.dateComponents([.hour, .minute], from: date)
         return (c.hour ?? 0) * 60 + (c.minute ?? 0)
+    }
+
+    static var nowMinutesOfDay: Int { minutes(of: Date()) }
+
+    /// Whole calendar days from `a` to `b`; negative when `b` is earlier.
+    static func days(from a: Date, to b: Date) -> Int {
+        calendar.dateComponents([.day], from: calendar.startOfDay(for: a), to: calendar.startOfDay(for: b)).day ?? 0
     }
 
     static var nowSecondsOfDay: Int {

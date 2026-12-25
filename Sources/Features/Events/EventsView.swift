@@ -110,7 +110,8 @@ struct EventsView: View {
                 }
                 Spacer(minLength: 0)
                 if let time = ev.time {
-                    Text(time).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    Text(LibrusDate.minutesOfDay(time).map(LibrusDate.clock) ?? time)
+                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 } else if let no = ev.lessonNo {
                     Text("lekcja \(no)").font(.caption2).foregroundStyle(.tertiary)
                 }
@@ -123,8 +124,8 @@ struct EventsView: View {
         .padding(.vertical, 2)
     }
 
-    /// The dashboard's "najbliższy wpis" card leaves an event id in `AppState`;
-    /// make sure that entry is visible, scroll to it and tint it briefly.
+    /// The Pulpit leaves an event id in `AppState`; make sure that entry is visible,
+    /// scroll to it and tint it briefly.
     private func focusRequestedEvent(_ proxy: ScrollViewProxy) {
         guard let id = app.focusedEventID else { return }
         app.focusedEventID = nil
