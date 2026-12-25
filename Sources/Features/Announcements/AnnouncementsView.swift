@@ -94,9 +94,7 @@ struct AnnouncementDetailView: View {
 
                 Divider().padding(.vertical, Theme.Space.xs)
 
-                Text(item.content.isEmpty ? "(brak treści)" : item.content)
-                    .font(.body)
-                    .textSelection(.enabled)
+                LinkedText(item.content.isEmpty ? "(brak treści)" : item.content)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(Theme.Space.lg)
