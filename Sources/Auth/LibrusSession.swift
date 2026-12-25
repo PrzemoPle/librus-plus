@@ -31,6 +31,8 @@ actor LibrusSession {
     private var silentLoginTask: Task<PortalTokens, Error>?
     /// Set after a refused silent re-login; see `logInAgain`.
     private var silentLoginPause: (until: Date, error: Error)?
+    /// Children whose link stayed broken even after a full re-login; see `performRefresh`.
+    private var brokenLinks: [String: (until: Date, error: Error)] = [:]
 
     private let portalAuth = PortalAuth()
     private let urlSession: URLSession
@@ -108,6 +110,7 @@ actor LibrusSession {
         creds.save()
         credentials = creds
         silentLoginPause = nil
+        brokenLinks = [:]
     }
 
     /// Accounts the portal reports as linked and usable. `state` is nil, empty or
@@ -134,6 +137,7 @@ actor LibrusSession {
         accountRefreshTasks = [:]
         silentLoginTask = nil
         silentLoginPause = nil
+        brokenLinks = [:]
         Credentials.clear()
     }
 
@@ -187,6 +191,7 @@ actor LibrusSession {
     }
 
     private func performRefresh(for login: String) async throws -> String {
+        if let pause = brokenLinks[login], Date() < pause.until { throw pause.error }
         let portalTokens = try await ensureValidPortalToken()
         guard let creds = credentials, creds.account(login: login) != nil else {
             throw APIError.tokenExpired
@@ -200,7 +205,15 @@ actor LibrusSession {
             // Portal token might have just died — one full re-login attempt.
             let portal = try await logInAgain(creds)
             try updateCredentials { $0.portal = portal }
-            token = try await portalAuth.freshSynergiaToken(login: login, portalToken: portal.accessToken)
+            do {
+                token = try await portalAuth.freshSynergiaToken(login: login, portalToken: portal.accessToken)
+            } catch where APIError.warrantsFullLogin(error) {
+                // The portal let us in and still refuses this child, so the password
+                // is not the problem. All children refresh together: without a rest
+                // it would be sent again with every one of those refreshes.
+                brokenLinks[login] = (Date().addingTimeInterval(Self.silentLoginRest), error)
+                throw error
+            }
         }
 
         let expiry = Date().timeIntervalSince1970 + Self.synergiaTokenLifetime
