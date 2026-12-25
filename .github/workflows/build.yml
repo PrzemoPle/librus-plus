@@ -65,7 +65,10 @@ jobs:
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
           echo "Using simulator $UDID"
 
+      # A hung test fails by name after two minutes. The step ends before the job does,
+      # because GitHub keeps no log of a job cut off by its own limit.
       - name: Run unit tests
+        timeout-minutes: 22
         run: |
           set -o pipefail
           xcodebuild test \
@@ -73,6 +76,9 @@ jobs:
             -scheme "$SCHEME" \
             -destination "id=${{ steps.sim.outputs.udid }}" \
             -derivedDataPath build-test \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 120 \
+            -maximum-test-execution-time-allowance 120 \
             CODE_SIGNING_ALLOWED=NO \
             | xcbeautify --renderer github-actions
 
