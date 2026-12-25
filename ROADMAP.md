@@ -38,12 +38,12 @@ Kolejność ustalona 25.12.2026. Robimy wersja po wersji; każda trafia do TestF
 20. ~~**Odwołane lekcje i zastępstwa na Pulpicie**~~, wszystkie pozostałe lekcje zamiast czterech.
 21. ~~**Czytelność**~~ — ciemniejsze tła ocen w jasnym motywie, ciemne cyfry w ciemnym; liczby po polsku („3,57”, „waga 5”).
 
-### 1.4.0 — Pulpit rodzinny
+### 1.4.0 — Pulpit rodzinny (w TestFlight od 25.12.2026, build 1013)
 
-22. **Oboje dzieci na jednym ekranie** — godziny, pierwsza lekcja i zmiany.
-23. **Po lekcjach i w weekend plan na następny dzień szkolny**, ze sprawdzianami z Terminarza przy właściwej lekcji.
-24. **„Do przeczytania”** — nieprzeczytane wiadomości i ogłoszenia z tytułami, nad ocenami.
-25. **Wiadomości w dolnym pasku** dla nowych użytkowników.
+22. ~~**Oboje dzieci na jednym ekranie**~~ — godziny, pierwsza lekcja i zmiany. Na samym Pulpicie nie ma już przełącznika ani przesuwania między dziećmi, bo widać oboje; na pozostałych ekranach bez zmian.
+23. ~~**Po lekcjach i w weekend plan na następny dzień szkolny**~~, ze sprawdzianami z Terminarza przy właściwej lekcji.
+24. ~~**„Do przeczytania”**~~ — nieprzeczytane wiadomości i ogłoszenia z tytułami, nad ocenami. To samo ogłoszenie wysłane do obojga dzieci to jeden wiersz.
+25. ~~**Wiadomości w dolnym pasku**~~ dla nowych użytkowników; dotychczasowi zachowują swój układ.
 
 ### 1.5.0 — wiadomości
 
