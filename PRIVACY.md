@@ -1,6 +1,6 @@
 # Polityka prywatności aplikacji Dzienniczek
 
-Ostatnia aktualizacja: 15 września 2026
+Ostatnia aktualizacja: 25 grudnia 2026
 
 Dzienniczek to nieoficjalna, prywatna aplikacja dla rodziców, która pokazuje dane
 z dziennika elektronicznego Librus Synergia: plan lekcji, oceny, frekwencję,
@@ -15,6 +15,9 @@ ogłoszenia i wiadomości. Aplikacja nie jest powiązana z firmą Librus sp. z o
   imiona i nazwiska nauczycieli, nazwa szkoły). Są pobierane bezpośrednio z
   serwerów `*.librus.pl` i przechowywane w pamięci podręcznej na telefonie, żeby
   aplikacja działała także bez sieci. Wylogowanie usuwa pamięć podręczną.
+- **Wiadomości, które otworzysz.** Na telefonie zostają treści otwartych
+  wiadomości, pobrane załączniki i szkice niewysłanych odpowiedzi. Załącznik jest
+  pobierany dopiero wtedy, gdy go stukniesz. Wylogowanie usuwa to wszystko.
 - **Ustawienia** (motyw, kolory przedmiotów, układ zakładek, powiadomienia).
   Tylko na telefonie.
 - **Kalendarz** — wyłącznie jeśli sam włączysz opcję „Dodawaj wpisy do
@@ -24,10 +27,14 @@ ogłoszenia i wiadomości. Aplikacja nie jest powiązana z firmą Librus sp. z o
 ## Dokąd trafiają dane
 
 Aplikacja łączy się wyłącznie z serwerami Librus (`portal.librus.pl`,
-`api.librus.pl`, `synergia.librus.pl`, `wiadomosci.librus.pl`) i tylko po to,
-żeby pobrać Twoje dane lub wysłać napisaną przez Ciebie wiadomość. Nie ma
-serwera pośredniczącego, analityki, reklam ani zewnętrznych bibliotek
-śledzących. Autor aplikacji nie ma dostępu do Twoich danych.
+`api.librus.pl`, `synergia.librus.pl`, `wiadomosci.librus.pl`, a po załączniki
+`sandbox.librus.pl`) i tylko po to, żeby pobrać Twoje dane lub wysłać napisaną
+przez Ciebie wiadomość. Nie ma serwera pośredniczącego, analityki, reklam ani
+zewnętrznych bibliotek śledzących. Autor aplikacji nie ma dostępu do Twoich danych.
+
+Linki, numery telefonów i adresy w wiadomościach i ogłoszeniach rozpoznaje sam
+telefon. Dopiero gdy któryś stukniesz, otwiera się odpowiednia aplikacja
+(przeglądarka, Poczta, Telefon albo Mapy Apple) i dostaje ten link, numer lub adres.
 
 ## Powiadomienia
 

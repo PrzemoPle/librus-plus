@@ -85,10 +85,10 @@ przez **SideStore / AltStore** darmowym Apple ID.
 | Terminarz (sprawdziany, kartkówki) | `.../2.0/HomeWorks` |
 | Uwagi | `.../2.0/Notes` |
 | Rozkład dzwonków (godziny lekcji) | `.../2.0/Schools` (`LessonsRange`) |
-| Wiadomości — **odbierane i wysłane**, wysyłanie z wyborem odbiorców, status odczytania | scraping `synergia.librus.pl/wiadomosci` |
+| Wiadomości — **odbierane i wysłane**, starsze strony, **załączniki**, wysyłanie z wyborem odbiorców, szkice, status odczytania; otwarte raz czytają się bez internetu | scraping `synergia.librus.pl/wiadomosci`, pliki z `sandbox.librus.pl` |
 | Logowanie | `portal.librus.pl` OAuth → `api/v3/SynergiaAccounts` → Bearer per konto |
 | Ustawienia → **Diagnostyka połączenia** — test każdego endpointu + kopiuj raport | — |
-| Powiadomienia (osobno: oceny / zmiany w planie / wiadomości), *eksperymentalne* | `BGAppRefreshTask` |
+| Powiadomienia (osobno: oceny / zmiany w planie / wiadomości), *eksperymentalne*; stuknięcie otwiera właściwe dziecko i ekran | `BGAppRefreshTask` |
 | Ustawienia → **Dodawaj wpisy do Kalendarza** — terminarz w systemowym Kalendarzu | `EventKit` |
 
 Nowe oceny są oznaczane plakietką „NOWE" + liczbą na zakładce (lokalne śledzenie, działa
