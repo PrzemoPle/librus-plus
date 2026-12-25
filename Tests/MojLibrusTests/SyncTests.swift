@@ -300,11 +300,18 @@ final class SyncTests: XCTestCase {
         await repo.refreshCore()
         XCTAssertEqual(repo.unseenGradeCount, 1)
 
+        let realDelivery = NotificationManager.deliver
+        defer { NotificationManager.deliver = realDelivery }
+        var announced: [String] = []
+        NotificationManager.deliver = { announced.append($0.content.title) }
+
         // Act
         UserDefaults.standard.set(true, forKey: BackgroundRefresh.Keys.grades)
         await BackgroundRefresh.runGradeCheck(session: session, account: FakeFamily.zosia, label: nil)
+        await BackgroundRefresh.runGradeCheck(session: session, account: FakeFamily.zosia, label: nil)
 
         // Assert — announced once, still new until someone opens the grades.
+        XCTAssertEqual(announced, ["Nowa ocena: 3"])
         XCTAssertEqual(repo.unseenGradeCount, 1)
         XCTAssertEqual(SeenStores(account: FakeFamily.zosia.login).gradesToNotify(in: [1, 2]), [])
         repo.markGradesSeen()

@@ -16,9 +16,16 @@ enum NotificationManager {
         return status == .authorized || status == .provisional
     }
 
+    /// Hands a notification to iOS when the parent allowed them. Replaced in tests: on
+    /// a freshly booted simulator the system service can take minutes to answer.
+    static var deliver: (UNNotificationRequest) async -> Void = { request in
+        guard await isAuthorized() else { return }
+        try? await UNUserNotificationCenter.current().add(request)
+    }
+
     /// `student` — the child's name, shown as the subtitle when several are linked.
     static func notifyNewGrades(_ grades: [GradeItem], student: String? = nil) async {
-        guard !grades.isEmpty, await isAuthorized() else { return }
+        guard !grades.isEmpty else { return }
 
         let content = UNMutableNotificationContent()
         if let student { content.subtitle = student }
@@ -34,11 +41,11 @@ enum NotificationManager {
         let request = UNNotificationRequest(
             identifier: "grades-\(UUID().uuidString)", content: content, trigger: nil
         )
-        try? await UNUserNotificationCenter.current().add(request)
+        await deliver(request)
     }
 
     static func notifyTimetableChanges(_ lines: [String], student: String? = nil) async {
-        guard !lines.isEmpty, await isAuthorized() else { return }
+        guard !lines.isEmpty else { return }
         let content = UNMutableNotificationContent()
         if let student { content.subtitle = student }
         content.title = lines.count == 1 ? "Zmiana w planie lekcji"
@@ -48,11 +55,11 @@ enum NotificationManager {
         let request = UNNotificationRequest(
             identifier: "timetable-\(UUID().uuidString)", content: content, trigger: nil
         )
-        try? await UNUserNotificationCenter.current().add(request)
+        await deliver(request)
     }
 
     static func notifyNewMessages(_ messages: [MessageItem], student: String? = nil) async {
-        guard !messages.isEmpty, await isAuthorized() else { return }
+        guard !messages.isEmpty else { return }
         let content = UNMutableNotificationContent()
         if let student { content.subtitle = student }
         if messages.count == 1, let m = messages.first {
@@ -66,7 +73,7 @@ enum NotificationManager {
         let request = UNNotificationRequest(
             identifier: "messages-\(UUID().uuidString)", content: content, trigger: nil
         )
-        try? await UNUserNotificationCenter.current().add(request)
+        await deliver(request)
     }
 
     enum TestOutcome {
