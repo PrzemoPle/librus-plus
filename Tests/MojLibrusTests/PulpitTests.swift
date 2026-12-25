@@ -61,6 +61,14 @@ final class PulpitTests: XCTestCase {
         XCTAssertEqual(shown, .init(date: at("2027-01-04"), note: "Do 3 stycznia nie ma lekcji w planie."))
     }
 
+    func testABreakIsNotClaimedForAChildWhosePlanFailed() {
+        let unknown: (Date) -> DayPlan = { $0 < self.at("2026-12-24") ? .known([]) : .unavailable("x") }
+
+        let shown = SchoolDay.shown(now: at("2026-12-23", 9), plans: [plan("2026-12-22", "2027-01-04"), unknown])
+
+        XCTAssertEqual(shown, .init(date: at("2027-01-04")))
+    }
+
     func testAnEmptyPlanAheadStaysOnTodayAndSaysSo() {
         let shown = SchoolDay.shown(now: at("2026-06-29", 9), plans: [plan(), plan()])
 
@@ -184,6 +192,16 @@ final class PulpitTests: XCTestCase {
 
         XCTAssertEqual(items.count, 4)
         XCTAssertNil(items[0].date, "wiersz bez daty ma być na górze, nie na końcu")
+    }
+
+    func testANoticePostedTwiceStaysTwoRowsForBothChildren() {
+        let day = at("2026-12-17")
+        let items = UnreadItem.merged([
+            .init(account: zosia, messages: [], announcements: [notice("a1", "Obiady", day), notice("a2", "Obiady", day)]),
+            .init(account: stas, messages: [], announcements: [notice("b1", "Obiady", day), notice("b2", "Obiady", day)]),
+        ])
+
+        XCTAssertEqual(items.map(\.accounts), [[zosia, stas], [zosia, stas]])
     }
 
     // MARK: - Coming up
