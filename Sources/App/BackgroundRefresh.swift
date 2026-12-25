@@ -120,7 +120,7 @@ enum BackgroundRefresh {
                 )
             }
 
-        await NotificationManager.notifyNewGrades(newGrades, student: label)
+        await NotificationManager.notifyNewGrades(newGrades, child: account.login, student: label)
         // Logged out meanwhile? Then the stores are gone and must stay gone.
         guard seen.grades.hasBaseline else { return }
         seen.notifiedGrades.merge(newIDs)
@@ -150,7 +150,7 @@ enum BackgroundRefresh {
 
         let changes = TimetableChange.upcoming(in: days)
         await NotificationManager.notifyTimetableChanges(
-            seen.newTimetableChanges(in: changes).map(\.summary), student: label)
+            seen.newTimetableChanges(in: changes), child: account.login, student: label)
         // Logged out meanwhile? Then the stores are gone and must stay gone.
         guard !days.isEmpty, seen.timetableChanges.hasBaseline else { return }
         seen.markTimetableChangesSeen(changes)
@@ -171,7 +171,8 @@ enum BackgroundRefresh {
             seen.messageIDs.merge(Set(list.map(\.id)))
             return
         }
-        await NotificationManager.notifyNewMessages(unread.filter { newIDs.contains($0.id) }, student: label)
+        await NotificationManager.notifyNewMessages(
+            unread.filter { newIDs.contains($0.id) }, child: account.login, student: label)
         seen.messageIDs.merge(Set(list.map(\.id)))
     }
 }

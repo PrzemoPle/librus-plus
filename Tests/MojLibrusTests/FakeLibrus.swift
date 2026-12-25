@@ -10,13 +10,18 @@ final class FakeLibrus: URLProtocol {
         var headers: [String: String] = [:]
         /// Seconds before the answer goes out.
         var delay: TimeInterval = 0
-        /// No connection at all.
-        var isOffline = false
+        /// Fails instead of answering.
+        var failure: URLError.Code?
+        /// The address the answer comes from after redirects.
+        var landsOn: URL?
 
         static func json(_ body: String, delay: TimeInterval = 0) -> Answer { Answer(body: body, delay: delay) }
         static let broken = Answer(status: 500, body: "awaria")
         static let maintenance = Answer(status: 503, body: "<html>przerwa techniczna</html>")
-        static let offline = Answer(isOffline: true)
+        /// No connection at all.
+        static let offline = Answer(failure: .notConnectedToInternet)
+        /// The connection broke after the request had gone out.
+        static let lost = Answer(failure: .networkConnectionLost)
     }
 
     private static let lock = NSLock()
@@ -32,10 +37,12 @@ final class FakeLibrus: URLProtocol {
 
     static func uninstall() {
         HTTP.testProtocols = []
+        HTTP.testCookies = []
     }
 
     /// `path` without the API prefix: "Grades", "/oauth2/access_token". To answer one
     /// child or one week only, say so: "tb Grades", "Timetables?weekStart=2026-12-21".
+    /// To answer a form: "POST /wiadomosci/2/5", or the path with the whole body.
     static func answer(_ path: String, with answer: Answer) {
         lock.withLock { overrides[path] = answer }
     }
@@ -111,11 +118,11 @@ final class FakeLibrus: URLProtocol {
     }
 
     private func send(_ answer: Answer) {
-        if answer.isOffline {
-            client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
+        if let failure = answer.failure {
+            client?.urlProtocol(self, didFailWithError: URLError(failure))
             return
         }
-        let response = HTTPURLResponse(url: request.url!, statusCode: answer.status, httpVersion: nil, headerFields: answer.headers)!
+        let response = HTTPURLResponse(url: answer.landsOn ?? request.url!, statusCode: answer.status, httpVersion: nil, headerFields: answer.headers)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(answer.body.utf8))
         client?.urlProtocolDidFinishLoading(self)
@@ -128,12 +135,74 @@ final class FakeLibrus: URLProtocol {
             : url.path
         let token = request.value(forHTTPHeaderField: "Authorization")?.replacingOccurrences(of: "Bearer ", with: "") ?? "-"
         let query = url.query.map { "?\($0)" } ?? ""
+        let form = request.httpMethod == "POST" ? body(of: request) : ""
         return lock.withLock {
-            requests.append("\(token) \(path)\(query)")
+            requests.append("\(token) \(path)\(query)\(form.isEmpty ? "" : " \(form)")")
             // The most specific answer wins.
-            let keys = ["\(token) \(path)\(query)", "\(token) \(path)", "\(path)\(query)", path]
+            var keys = ["\(token) \(path)\(query)", "\(token) \(path)", "\(path)\(query)", path]
+            if !form.isEmpty { keys.insert(contentsOf: ["\(path) \(form)", "POST \(path)"], at: 0) }
             return keys.lazy.compactMap { overrides[$0] }.first ?? defaults[path].map { .json($0) } ?? .broken
         }
+    }
+
+    /// `URLSession` hands the body over as a stream.
+    private static func body(of request: URLRequest) -> String {
+        guard let stream = request.httpBodyStream else {
+            return String(decoding: request.httpBody ?? Data(), as: UTF8.self)
+        }
+        stream.open()
+        defer { stream.close() }
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 4_096)
+        while case let count = stream.read(&buffer, maxLength: buffer.count), count > 0 {
+            data.append(contentsOf: buffer[..<count])
+        }
+        return String(decoding: data, as: UTF8.self)
+    }
+}
+
+/// The message module of Synergia, as far as the app reads it.
+enum FakeSynergia {
+    static let inbox = "/wiadomosci/5"
+    static let sent = "/wiadomosci/6"
+    static let form = "/wiadomosci/2/5"
+
+    static func message(_ id: Int) -> String { "/wiadomosci/1/5/\(id)/f0" }
+
+    /// Lets the app in, to empty folders.
+    static func open() {
+        FakeLibrus.answer("AutoLoginToken", with: .json(#"{"Token":"T"}"#))
+        FakeLibrus.answer("/loguj/token/T/przenies/uczen/widok/centrum_powiadomien", with: .init(
+            body: "<html></html>", landsOn: Librus.synergiaBase.appendingPathComponent("uczen/centrum_powiadomien")))
+        // Cookies of a stand-in answer never reach the session, so it starts with one.
+        HTTP.testCookies = [HTTPCookie(properties: [
+            .name: "DZIENNIKSID", .value: "s", .domain: "synergia.librus.pl", .path: "/",
+        ])].compactMap { $0 }
+        FakeLibrus.answer(inbox, with: list([]))
+        FakeLibrus.answer(sent, with: list([]))
+        FakeLibrus.answer(form, with: .init(body: """
+        <form name="formWiadomosci" action="/wiadomosci/2/5" method="post"><input type="hidden" name="requestkey" value="k1"></form>
+        """))
+    }
+
+    static func list(_ ids: [Int], page: String = "") -> FakeLibrus.Answer {
+        let rows = ids.map { id in
+            let sentAt = LibrusDate.ymdString(Date(timeIntervalSince1970: 1_700_000_000 + Double(id) * 86_400))
+            return """
+            <tr><td><input type="checkbox"></td><td></td><td style="font-weight:bold"><a href="/wiadomosci/1/5/\(id)/f0">Anna Nowak</a></td>
+            <td><a href="/wiadomosci/1/5/\(id)/f0">Temat \(id)</a></td><td>\(sentAt) 12:00:00</td></tr>
+            """
+        }
+        return .init(body: """
+        <table class="decorated stretch"><tbody>\(rows.joined())</tbody></table>
+        \(ids.isEmpty ? "Brak wiadomości" : "")<div class="pagination"><span>\(page)</span></div>
+        """)
+    }
+
+    static func page(_ text: String) -> FakeLibrus.Answer {
+        .init(body: """
+        <a href="/wiadomosci/2/6/12/7/f0">Odpowiedz</a><div class="container-message-content">\(text)</div>
+        """)
     }
 }
 

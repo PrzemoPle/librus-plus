@@ -13,8 +13,11 @@ actor MessagesClient {
     private let session: LibrusSession
     /// Synergia login of the child whose inbox this is; nil = the selected one.
     private let account: String?
-    private let http: URLSession
+    let http: URLSession
     private var sessionEstablishedAt: Date?
+    /// Folders in which an older page has been opened. Synergia remembers the page for
+    /// the whole web session, so the newest one has to be asked for by number.
+    private var pagedFolders: Set<Folder> = []
 
     /// Human-readable trace of the last session attempt — surfaced in errors so a
     /// remote Diagnostics report shows where it broke.
@@ -41,7 +44,7 @@ actor MessagesClient {
         case sent = 6
     }
 
-    func inbox() async throws -> [MessageItem] { try await messages(in: .received) }
+    func inbox() async throws -> [MessageItem] { try await messages(in: .received).items }
 
     /// The inbox page exactly as Synergia serves it — for the diagnostics screen,
     /// so a parsing bug can be reproduced from a real row instead of guessed at.
@@ -51,75 +54,69 @@ actor MessagesClient {
         return String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
     }
 
-    func messages(in folder: Folder) async throws -> [MessageItem] {
-        try await ensureSynergiaSession()
-        let (data, resp) = try await get("https://synergia.librus.pl/wiadomosci/\(folder.rawValue)")
-        let html = String(data: data, encoding: .utf8) ?? ""
-        let finalURL = resp?.url?.absoluteString ?? ""
+    /// One page of a folder.
+    struct MessageList: Sendable {
+        var items: [MessageItem]
+        /// nil when the page doesn't say.
+        var pageCount: Int?
+    }
 
-        if finalURL.contains("/loguj") || html.contains(">Brak dostępu<") || html.contains("stop.png") {
-            throw APIError.messageBridgeFailed("Synergia odmówiła dostępu do skrzynki wiadomości · "
-                + lastTrail + " · " + snippet(html))
+    /// `page` counts from 0, the newest messages.
+    func messages(in folder: Folder, page: Int = 0) async throws -> MessageList {
+        let address = "https://synergia.librus.pl/wiadomosci/\(folder.rawValue)"
+        let html: String
+        if page > 0 || pagedFolders.contains(folder) {
+            pagedFolders.insert(folder)
+            html = try await open(address, form: [("numer_strony105", "\(page)"),
+                                                  ("porcjowanie_pojemnik105", "105")]).html
+        } else {
+            html = try await open(address).html
         }
 
         let items = Self.parseMessageList(html)
         if items.isEmpty {
-            if html.range(of: #"[Bb]rak wiadomości|nie posiadasz żadnych|Wiadomości: 0"#,
-                          options: .regularExpression) != nil { return [] }
-            throw APIError.messageBridgeFailed("nie rozpoznałem listy wiadomości · "
-                + Self.tableRegion(html))
+            let saysEmpty = html.range(of: #"[Bb]rak wiadomości|nie posiadasz żadnych|Wiadomości: 0"#,
+                                       options: .regularExpression) != nil
+            // Past the last page there is a table with nothing in it.
+            guard saysEmpty || (page > 0 && Self.tableScope(html) != nil) else {
+                throw APIError.messageBridgeFailed("nie rozpoznałem listy wiadomości · "
+                    + Self.tableRegion(html))
+            }
         }
-        return items
-    }
-
-    struct MessageContent: Sendable {
-        var text: String
-        var senderLoginId: String?
-        /// Sent messages: who received it and when they read it.
-        var receipts: [Receipt] = []
-
-        struct Receipt: Identifiable, Hashable, Sendable {
-            var id: String { name }
-            let name: String
-            /// nil = still unread.
-            let readAt: String?
-        }
+        return MessageList(items: items, pageCount: Self.parsePageCount(html))
     }
 
     func content(messageId: Int, folder: Folder = .received) async throws -> MessageContent {
-        try await ensureSynergiaSession()
-        let (data, _) = try await get(
-            "https://synergia.librus.pl/wiadomosci/1/\(folder.rawValue)/\(messageId)/f0")
-        let html = String(data: data, encoding: .utf8) ?? ""
-
-        // szkolny reads `.container-message-content` — grab it with nesting honoured.
-        let bodyHTML = Self.balancedDiv(after: "container-message-content", in: html)
-            ?? Self.firstGroup(#"<td[^>]*class=["'][^"']*message[^"']*["'][^>]*>(.*?)</td>"#, html)
-            ?? Self.tableRegion(html)
-
-        let senderId = HTTP.firstMatch(#"/wiadomosci/2/6/(\d+)"#, in: html)
-        return MessageContent(text: cleanup(bodyHTML),
-                              senderLoginId: senderId,
-                              receipts: folder == .sent ? Self.parseReceipts(html) : [])
+        let html = try await open("https://synergia.librus.pl/wiadomosci/1/\(folder.rawValue)/\(messageId)/f0").html
+        guard let content = Self.parseContent(html, folder: folder) else {
+            throw APIError.messageBridgeFailed("nie rozpoznałem treści wiadomości · \(html.count) B")
+        }
+        return content
     }
 
-    /// Sent-message read table: rows of `odbiorca | data odczytania` where "NIE"
-    /// means not read yet.
-    private static func parseReceipts(_ html: String) -> [MessageContent.Receipt] {
-        var out: [MessageContent.Receipt] = []
-        for m in HTTP.allMatches(#"<tr[^>]*>(.*?)</tr>"#, in: html) where m.count > 1 {
-            let cells = HTTP.allMatches(#"<td[^>]*>(.*?)</td>"#, in: m[1])
-                .compactMap { $0.count > 1 ? stripHTML($0[1]) : nil }
-            guard cells.count >= 2 else { continue }
-            let name = cells[0]
-            let status = cells[1]
-            guard name.contains(" "), name.count > 4 else { continue }
-            let isDate = status.range(of: #"\d{4}-\d{2}-\d{2}"#, options: .regularExpression) != nil
-            let notRead = status.uppercased() == "NIE"
-            guard isDate || notRead else { continue }
-            out.append(.init(name: name, readAt: isDate ? status : nil))
+    /// A page behind the login. Synergia ends a web session without a word and answers
+    /// with a refusal, so then a new session is opened and the page asked for again.
+    private func open(_ address: String, form: [(String, String)]? = nil) async throws -> (html: String, url: URL?) {
+        while true {
+            let isNewSession = try await ensureSynergiaSession()
+            let (data, response) = if let form { try await post(address, pairs: form) }
+                else { try await get(address) }
+            try APIError.throwIfOutage(status: response?.statusCode ?? 0)
+            let html = String(data: data, encoding: .utf8) ?? ""
+            guard Self.isRefusal(html, at: response?.url) else { return (html, response?.url) }
+            invalidateSession()
+            guard !isNewSession else {
+                throw APIError.messageBridgeFailed("Synergia odmówiła dostępu do skrzynki wiadomości · "
+                    + lastTrail + " · " + snippet(html))
+            }
         }
-        return out
+    }
+
+    private static func isRefusal(_ html: String, at url: URL?) -> Bool {
+        if url?.path.contains("/loguj") == true { return true }
+        // A teacher may write anything; only a page without a message is a refusal.
+        return !html.contains("container-message-content")
+            && (html.contains(">Brak dostępu<") || html.contains("stop.png"))
     }
 
     // MARK: - Composing
@@ -130,7 +127,7 @@ actor MessagesClient {
     //   3. POST <form action>    -> requestkey + carried hidden fields + adresat +
     //                               DoKogo[] / DoKogo_hid[] + temat + tresc + wyslij
 
-    struct Recipient: Identifiable, Hashable, Sendable {
+    struct Recipient: Identifiable, Codable, Hashable, Sendable {
         let id: String
         let name: String
         let group: String?
@@ -142,7 +139,7 @@ actor MessagesClient {
         var allowsMultiple: Bool
     }
 
-    struct RecipientCategory: Identifiable, Hashable, Sendable {
+    struct RecipientCategory: Identifiable, Codable, Hashable, Sendable {
         let id: String
         let name: String
         let classID: String?
@@ -168,8 +165,13 @@ actor MessagesClient {
     private static let REGEX_LABEL_TEXT = #"<label[^>]*>(.*?)</label>"#
     private static let REGEX_IMG_TITLE = #"<img[^>]*title=["']([^"']+)["']"#
     private static let REGEX_SEND_OK = #"(?i)(została|zostały) wysłan|wiadomość (została )?wysłana"#
-    private static let REGEX_SEND_ERROR =
-        #"class=["'][^"']*(?:error|red|blad|komunikat|warning-box)[^"']*["'][^>]*>(.*?)</"#
+    private static let REGEX_SEND_REFUSED = #"(?i)nie (została|zostały|udało)"#
+    /// The sentence on the page after sending: `div.container-background > p`, or an
+    /// error box.
+    private static let REGEX_SEND_NOTICES = [
+        #"class=["'][^"']*container-background[^"']*["'][^>]*>\s*<p[^>]*>(.*?)</p>"#,
+        #"class=["'][^"']*\b(?:error|red|blad|komunikat|warning-box)\b[^"']*["'][^>]*>(.*?)</"#,
+    ]
 
     private static let composeURL = "https://synergia.librus.pl/wiadomosci/2/5"
     private static let carriedHiddenFields = [
@@ -185,12 +187,7 @@ actor MessagesClient {
     }
 
     private func loadComposeForm() async throws -> ComposeForm {
-        let (data, resp) = try await get(Self.composeURL)
-        let html = String(data: data, encoding: .utf8) ?? ""
-        let final = resp?.url?.absoluteString ?? Self.composeURL
-        if final.contains("/loguj") || html.contains(">Brak dostepu<") || html.contains("stop.png") {
-            throw APIError.messageBridgeFailed("brak dostepu do formularza wiadomosci - " + snippet(html))
-        }
+        let (html, url) = try await open(Self.composeURL)
         var hidden: [String: String] = [:]
         for m in HTTP.allMatches(Self.REGEX_HIDDEN_INPUT, in: html) where m.count > 1 {
             guard let name = HTTP.firstMatch(Self.REGEX_NAME_ATTR, in: m[1]) else { continue }
@@ -204,13 +201,12 @@ actor MessagesClient {
         let action = HTTP.firstMatch(Self.REGEX_FORM_ACTION_NAMED, in: html)
             ?? HTTP.firstMatch(Self.REGEX_FORM_ACTION_ANY, in: html)
             ?? "/wiadomosci/2/5"
-        return ComposeForm(html: html, url: final,
-                           action: Self.absolute(action, base: resp?.url), hidden: hidden)
+        return ComposeForm(html: html, url: url?.absoluteString ?? Self.composeURL,
+                           action: Self.absolute(action, base: url), hidden: hidden)
     }
 
     /// Step 1 -- recipient categories (the `adresat` radios).
     func recipientCategories() async throws -> [RecipientCategory] {
-        try await ensureSynergiaSession()
         let form = try await loadComposeForm()
         let cats = Self.parseCategories(form.html)
         guard !cats.isEmpty else {
@@ -236,7 +232,6 @@ actor MessagesClient {
 
     /// Step 2 -- the people inside a category, via `POST /getRecipients`.
     func recipients(in category: RecipientCategory) async throws -> RecipientList {
-        try await ensureSynergiaSession()
         let form = try await loadComposeForm()
 
         var body: [(String, String)] = [
@@ -292,14 +287,13 @@ actor MessagesClient {
         )
     }
 
-    /// Step 3 -- send.
-    @discardableResult
+    /// Step 3 -- send. Never repeated on its own: a message that went out without a
+    /// confirmation would go out twice.
     func send(recipientLoginIds: [String], subject: String, body: String,
               recipientField: String? = nil,
-              category: (field: String, id: String)? = nil) async throws -> Int {
-        try await ensureSynergiaSession()
+              category: (field: String, id: String)? = nil) async throws {
         let ids = recipientLoginIds.filter { !$0.isEmpty }
-        guard !ids.isEmpty else { throw APIError.messageBridgeFailed("brak odbiorcy") }
+        guard !ids.isEmpty else { throw APIError.messageRejected("brak odbiorcy.") }
 
         let form = try await loadComposeForm()
         let field = recipientField ?? "DoKogo[]"
@@ -318,25 +312,46 @@ actor MessagesClient {
         pairs.append(("tresc", body))
         pairs.append(("wyslij", "Wyslij"))
 
-        let (respData, resp) = try await post(form.action, pairs: pairs,
-                                              headers: ["Referer": form.url])
-        let respHTML = String(data: respData, encoding: .utf8) ?? ""
-        let finalURL = resp?.url?.absoluteString ?? ""
-
-        if respHTML.range(of: Self.REGEX_SEND_OK, options: .regularExpression) != nil
-            || finalURL.hasSuffix("/wiadomosci/5") || finalURL.hasSuffix("/wiadomosci/6") {
-            return 0
+        let request = try postRequest(form.action, pairs: pairs, headers: ["Referer": form.url])
+        let data: Data, response: URLResponse
+        do {
+            (data, response) = try await http.data(for: request)
+        } catch {
+            throw Self.neverReachedLibrus(error) ? APIError.network(error.localizedDescription)
+                : APIError.messageNotConfirmed(nil)
         }
-        let err = Self.firstGroup(Self.REGEX_SEND_ERROR, respHTML)
-        throw APIError.messageBridgeFailed(
-            err.flatMap { Self.stripHTML($0).nonEmpty }
-                ?? "wysylka nie powiodla sie [\(resp?.statusCode ?? 0)] - " + snippet(respHTML, 300))
+        try Self.checkSent(String(data: data, encoding: .utf8) ?? "", at: response.url)
+    }
+
+    /// Returns when the page says the message went out, throws when it says it didn't
+    /// or says nothing.
+    static func checkSent(_ html: String, at url: URL?) throws {
+        let notice = REGEX_SEND_NOTICES.lazy
+            .compactMap { HTTP.firstMatch($0, in: html).flatMap { stripHTML($0).nonEmpty } }
+            .first
+        // "Nie została wysłana" contains the words of a success, so refusals go first.
+        if let notice, notice.range(of: REGEX_SEND_REFUSED, options: .regularExpression) != nil {
+            throw APIError.messageRejected(notice)
+        }
+        let address = url?.absoluteString ?? ""
+        guard html.range(of: REGEX_SEND_OK, options: .regularExpression) != nil
+            || address.hasSuffix("/wiadomosci/5") || address.hasSuffix("/wiadomosci/6")
+        else { throw APIError.messageNotConfirmed(notice.map { String($0.prefix(200)) }) }
+    }
+
+    /// True for failures from before the request left the phone. After any other one the
+    /// message may have gone out.
+    private static func neverReachedLibrus(_ error: Error) -> Bool {
+        switch (error as? URLError)?.code {
+        case .notConnectedToInternet?, .cannotFindHost?, .cannotConnectToHost?, .dnsLookupFailed?,
+             .dataNotAllowed?, .internationalRoamingOff?, .secureConnectionFailed?: return true
+        default: return false
+        }
     }
 
     private static func absolute(_ path: String, base: URL?) -> String {
         if path.hasPrefix("http") { return path }
-        return URL(string: path, relativeTo: base ?? URL(string: "https://synergia.librus.pl"))?
-            .absoluteString ?? composeURL
+        return URL(string: path, relativeTo: base ?? Librus.synergiaBase)?.absoluteString ?? composeURL
     }
 
     private static func formDump(_ html: String) -> String {
@@ -368,8 +383,7 @@ actor MessagesClient {
             invalidateSession()
             try await ensureSynergiaSession()
         } catch {
-            return "sesja BŁĄD · \(lastTrail) · "
-                + ((error as? LocalizedError)?.errorDescription ?? "\(error)")
+            return "sesja BŁĄD · \(lastTrail) · " + APIError.technicalDescription(error)
         }
         var lines: [String] = ["sesja OK · \(lastTrail)", "cookies: " + cookieInventory()]
         for url in ["https://synergia.librus.pl/wiadomosci",
@@ -402,16 +416,32 @@ actor MessagesClient {
                     + (list.people.first.map { " np. \($0.name.prefix(40))" } ?? ""))
             }
         } catch {
-            lines.append("formularz: " + ((error as? LocalizedError)?.errorDescription ?? "\(error)"))
+            lines.append("formularz: " + APIError.technicalDescription(error))
         }
         return lines.joined(separator: "\n")
     }
 
+    /// Whether the newer parts still match the page: the pager, and the attachments of
+    /// a message that has some. Only one already read is opened, because opening marks a
+    /// message as read. Says nothing about what is in it.
+    func checkup() async throws -> String {
+        let list = try await messages(in: .received)
+        var parts = ["\(list.items.count) wiadomości na stronie",
+                     list.pageCount.map { "stron: \($0)" } ?? "bez licznika stron"]
+        if let sample = list.items.first(where: { $0.hasAttachments && $0.readDateServer != nil }) {
+            let found = try await content(messageId: sample.id).attachments.count
+            parts.append(found > 0 ? "załączniki rozpoznane (\(found))" : "załączniki NIEROZPOZNANE")
+        }
+        return parts.joined(separator: " · ")
+    }
+
     // MARK: - Session
 
-    private func ensureSynergiaSession() async throws {
+    /// Returns true when it had to open a new web session.
+    @discardableResult
+    func ensureSynergiaSession() async throws -> Bool {
         if let at = sessionEstablishedAt, Date().timeIntervalSince(at) < 20 * 60,
-           cookie("DZIENNIKSID", domainContains: "synergia") != nil { return }
+           cookie("DZIENNIKSID", domainContains: "synergia") != nil { return false }
 
         var steps: [String] = []
         func note(_ s: String) { steps.append(s); lastTrail = steps.joined(separator: " | ") }
@@ -432,15 +462,19 @@ actor MessagesClient {
         }
         note("synergia-sid")
         sessionEstablishedAt = Date()
+        return true
     }
 
     private func autoLoginToken() async throws -> String {
         let data: Data
         do {
             data = try await session.authorizedData(path: Librus.Path.autoLoginToken, method: "POST", account: account)
-        } catch {
-            throw APIError.messageBridgeFailed("AutoLoginToken: "
-                + ((error as? LocalizedError)?.errorDescription ?? "\(error)"))
+        } catch let error as APIError {
+            switch error {
+            // These say what is wrong better than "the inbox didn't open".
+            case .network, .maintenance, .captchaNeeded, .server: throw error
+            default: throw APIError.messageBridgeFailed("AutoLoginToken: " + error.localizedDescription)
+            }
         }
         guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let token = (obj["Token"] as? String) ?? (obj["token"] as? String), !token.isEmpty else {
@@ -479,12 +513,23 @@ actor MessagesClient {
             let (data, resp) = try await http.data(for: request)
             return (data, resp as? HTTPURLResponse)
         } catch {
-            throw APIError.messageBridgeFailed("GET \(shortPath(urlString)): \(error.localizedDescription)")
+            throw APIError.network(error.localizedDescription)
         }
     }
 
-    private func post(_ urlString: String, pairs: [(String, String)],
-                      headers: [String: String] = [:]) async throws -> (Data, HTTPURLResponse?) {
+    func post(_ urlString: String, pairs: [(String, String)],
+              headers: [String: String] = [:]) async throws -> (Data, HTTPURLResponse?) {
+        let request = try postRequest(urlString, pairs: pairs, headers: headers)
+        do {
+            let (data, resp) = try await http.data(for: request)
+            return (data, resp as? HTTPURLResponse)
+        } catch {
+            throw APIError.network(error.localizedDescription)
+        }
+    }
+
+    private func postRequest(_ urlString: String, pairs: [(String, String)],
+                             headers: [String: String]) throws -> URLRequest {
         guard let url = URL(string: urlString) else {
             throw APIError.messageBridgeFailed("zły adres: \(urlString)")
         }
@@ -498,12 +543,7 @@ actor MessagesClient {
             request.setValue(value, forHTTPHeaderField: name)
         }
         request.httpBody = HTTP.formBody(pairs)
-        do {
-            let (data, resp) = try await http.data(for: request)
-            return (data, resp as? HTTPURLResponse)
-        } catch {
-            throw APIError.messageBridgeFailed("POST \(shortPath(urlString)): \(error.localizedDescription)")
-        }
+        return request
     }
 
     // MARK: - HTML parsing
@@ -639,7 +679,7 @@ actor MessagesClient {
     }
 
     /// Contents of the element opened at `marker`, honouring nested `<div>`s.
-    private static func balancedDiv(after marker: String, in html: String) -> String? {
+    static func balancedDiv(after marker: String, in html: String) -> String? {
         guard let mr = html.range(of: marker),
               let gt = html[mr.upperBound...].firstIndex(of: ">") else { return nil }
         let start = html.index(after: gt)
@@ -672,33 +712,15 @@ actor MessagesClient {
             .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
     }
 
-    private static func firstGroup(_ pattern: String, _ text: String) -> String? {
-        HTTP.firstMatch(pattern, in: text)
-    }
-
-    private static func stripHTML(_ s: String) -> String {
+    static func stripHTML(_ s: String) -> String {
         decodeEntities(s.replacingOccurrences(of: #"(?s)<[^>]+>"#, with: " ", options: .regularExpression))
             .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private func cleanup(_ html: String) -> String {
-        Self.decodeEntities(
-            html
-                .replacingOccurrences(of: "<![CDATA[", with: "")
-                .replacingOccurrences(of: "]]>", with: "")
-                .replacingOccurrences(of: #"(?i)<br\s*/?>"#, with: "\n", options: .regularExpression)
-                .replacingOccurrences(of: #"(?i)</p>"#, with: "\n\n", options: .regularExpression)
-                .replacingOccurrences(of: #"(?s)<[^>]+>"#, with: "", options: .regularExpression)
-        )
-        .replacingOccurrences(of: #"\n{3,}"#, with: "\n\n", options: .regularExpression)
-        .replacingOccurrences(of: #"[ \t]+\n"#, with: "\n", options: .regularExpression)
-        .trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
     /// Decode HTML entities Librus emits — numeric (`&#243;` / `&#xF3;`) plus the
     /// named ones that show up in Polish names ("rodzic&oacute;w" -> "rodziców").
-    private static func decodeEntities(_ s: String) -> String {
+    static func decodeEntities(_ s: String) -> String {
         guard s.contains("&") else { return s }
         var out = s
         for (name, ch) in namedEntities {

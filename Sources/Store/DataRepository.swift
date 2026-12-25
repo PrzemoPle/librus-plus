@@ -88,6 +88,13 @@ final class DataRepository {
     private(set) var sentMessagesFailed = false
     /// Last successful inbox scrape; nil until the first one in this run.
     private(set) var messagesLastSync: Date?
+    /// Further pages of a folder, fetched on demand.
+    private(set) var olderMessages: [MessagesClient.Folder: OlderMessages] = [:]
+    private(set) var foldersLoadingOlder: Set<MessagesClient.Folder> = []
+    private(set) var olderMessagesErrors: [MessagesClient.Folder: String] = [:]
+    /// Messages started and not sent, by `MessageDraft.Key.name`.
+    private var drafts: [String: MessageDraft] = [:]
+    @ObservationIgnored private var openedMessages: OpenedMessages
 
     /// Set by `AppState`; invoked when a request proves the session is dead.
     @ObservationIgnored var onSessionExpired: (@MainActor () -> Void)?
@@ -147,13 +154,16 @@ final class DataRepository {
         self.messages = MessagesClient(session: session, account: account.login)
         self.seen = SeenStores(account: account.login)
         self.lookups = Lookups.load(account: account.login) ?? Lookups()
+        self.openedMessages = OpenedMessages.load(account: account.login)
         self.studentName = account.studentName ?? ""
+        self.drafts = Cache.load([String: MessageDraft].self, from: draftsCacheName) ?? [:]
         loadCache()
     }
 
     // Every child has its own cache files; the "seen" sets are scoped the same way.
     private var snapshotCacheName: String { "snapshot_\(Cache.safeName(account.login))" }
     private var timetableCacheName: String { "timetable_\(Cache.safeName(account.login))" }
+    private var draftsCacheName: String { "drafts_\(Cache.safeName(account.login))" }
 
     // MARK: - Cache
 
@@ -232,6 +242,7 @@ final class DataRepository {
     /// Wipes everything the app keeps on the phone, for every child.
     static func clearLocal() {
         Cache.clearAll()
+        AttachmentFiles.clearAll()
         SharedStore.clear()
         WidgetRefresher.reload()
     }
@@ -510,7 +521,7 @@ final class DataRepository {
     }
 
     /// The text to show for `error`; a dead session is also handed to `AppState`.
-    private func report(_ error: Error) -> String {
+    func report(_ error: Error) -> String {
         // A silent re-login that comes back with `.invalidCredentials` means the
         // stored password no longer works (user changed it) — the session is just
         // as dead as an expired token, and retrying it on every refresh risks a
@@ -610,15 +621,50 @@ final class DataRepository {
             } catch {
                 messagesError = report(error)
             }
-            // Sent messages are a bonus — never let them break the inbox.
-            let sent = try? await messages.messages(in: .sent)
-            guard !isClosed else { return }
-            sentMessagesFailed = sent == nil
-            if let sent {
-                messagesSent = sent.sorted { ($0.sentDate ?? .distantFuture) > ($1.sentDate ?? .distantFuture) }
-                saveCache()
-            }
+            await loadSentMessages()
         }
+    }
+
+    /// Sent messages are a bonus — never let them break the inbox.
+    private func loadSentMessages() async {
+        let sent = try? await messages.messages(in: .sent)
+        guard !isClosed else { return }
+        sentMessagesFailed = sent == nil
+        guard let sent else { return }
+        messagesSent = newestPage(sent, of: .sent, replacing: messagesSent)
+        saveCache()
+    }
+
+    func hasInInbox(_ id: Int) -> Bool { messagesInbox.contains { $0.id == id } }
+
+    /// A folder as far as it has been loaded, newest first.
+    func messages(in folder: MessagesClient.Folder) -> [MessageItem] {
+        (folder == .received ? messagesInbox : messagesSent) + (olderMessages[folder]?.items ?? [])
+    }
+
+    func loadOlderMessages(in folder: MessagesClient.Folder) async {
+        guard olderMessages[folder]?.hasMore == true, foldersLoadingOlder.insert(folder).inserted else { return }
+        defer { foldersLoadingOlder.remove(folder) }
+        olderMessagesErrors[folder] = nil
+        do {
+            let page = olderMessages[folder]?.nextPage ?? 1
+            let list = try await messages.messages(in: folder, page: page)
+            // A refresh in the meantime may have started the count over.
+            guard !isClosed, olderMessages[folder]?.nextPage == page else { return }
+            olderMessages[folder]?.append(
+                list.items.sorted(by: MessageItem.newestFirst), pageCount: list.pageCount,
+                newest: folder == .received ? messagesInbox : messagesSent)
+        } catch {
+            olderMessagesErrors[folder] = report(error)
+        }
+    }
+
+    private func newestPage(_ list: MessagesClient.MessageList, of folder: MessagesClient.Folder,
+                            replacing old: [MessageItem]) -> [MessageItem] {
+        let new = list.items.sorted(by: MessageItem.newestFirst)
+        olderMessages[folder, default: OlderMessages()]
+            .newestPageChanged(from: old, to: new, pageCount: list.pageCount)
+        return new
     }
 
     /// Why a message folder is empty.
@@ -637,46 +683,73 @@ final class DataRepository {
     private func fetchInbox() async throws {
         let list = try await messages.messages(in: .received)
         guard !isClosed else { return }
-        // An undated row is far more likely a brand-new message in a layout we
-        // don't parse yet than an ancient one — keep it at the top, not the bottom.
-        messagesInbox = list.sorted { ($0.sentDate ?? .distantFuture) > ($1.sentDate ?? .distantFuture) }
+        messagesInbox = newestPage(list, of: .received, replacing: messagesInbox)
         if !seen.messageIDs.hasBaseline {
-            seen.messageIDs.establishBaseline(Set(list.map(\.id)))
+            seen.messageIDs.establishBaseline(Set(list.items.map(\.id)))
         }
         saveCache()
     }
 
-    func loadMessageContent(_ id: Int, folder: MessagesClient.Folder = .received)
-        async -> MessagesClient.MessageContent? {
-        do {
-            let content = try await messages.content(messageId: id, folder: folder)
-            if folder == .received, !readMessageIDs.contains(id) {
-                readMessageIDs.insert(id)
-                saveCache()
-            }
-            return content
-        } catch {
-            messagesError = report(error)
-            return nil
+    /// The text of a message opened before, from the phone.
+    func openedContent(of message: MessageItem, in folder: MessagesClient.Folder)
+        -> MessagesClient.MessageContent? {
+        openedMessages.content(of: message.id, in: folder)
+    }
+
+    /// The text of a message from Librus, which counts it as read from then on.
+    func fetchContent(of message: MessageItem, in folder: MessagesClient.Folder)
+        async throws -> MessagesClient.MessageContent {
+        let content = try await messages.content(messageId: message.id, folder: folder)
+        guard !isClosed else { throw CancellationError() }
+        openedMessages.keep(content, of: message.id, in: folder)
+        openedMessages.save(account: account.login)
+        return content
+    }
+
+    // MARK: - Attachments
+
+    /// The file, when it has been fetched before.
+    func storedFile(of attachment: MessagesClient.Attachment) -> URL? {
+        AttachmentFiles.stored(attachment, account: account.login)
+    }
+
+    func fetchFile(of attachment: MessagesClient.Attachment) async throws -> URL {
+        let fetched = try await messages.download(attachment)
+        guard !isClosed else {
+            try? FileManager.default.removeItem(at: fetched.file)
+            throw CancellationError()
         }
+        return try AttachmentFiles.keep(fetched.file, name: fetched.name, for: attachment,
+                                        account: account.login)
     }
 
-    /// Sends a reply. Returns nil on success, or an error message to show the user.
-    func sendReply(to recipientLoginId: String, subject: String, body: String) async -> String? {
-        await sendMessage(to: [recipientLoginId], subject: subject, body: body, category: nil)
+    // MARK: - Writing
+
+    func draft(_ key: MessageDraft.Key) -> MessageDraft? { drafts[key.name] }
+
+    /// nil, or a draft with nothing in it, removes the one kept so far.
+    func keepDraft(_ draft: MessageDraft?, for key: MessageDraft.Key) {
+        let kept = draft.flatMap { $0.isEmpty ? nil : $0 }
+        guard !isClosed, drafts[key.name] != kept else { return }
+        drafts[key.name] = kept
+        Cache.save(drafts, as: draftsCacheName)
     }
 
-    /// Sends a new message. Returns nil on success, or an error message to show.
+    /// Sends a message. Returns nil on success, or an error message to show.
     func sendMessage(to recipientIDs: [String], subject: String, body: String,
                      category: MessagesClient.RecipientCategory?) async -> String? {
         do {
             let cat = category.map { (field: "adresat", id: $0.id) }
             try await messages.send(recipientLoginIds: recipientIDs, subject: subject, body: body,
                                     recipientField: "DoKogo[]", category: cat)
-            await loadMessages()
+            // Not awaited: the message is gone, and a form that stays open while the
+            // folder reloads invites sending it again.
+            Task { await loadSentMessages() }
             return nil
         } catch {
-            return (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            // It may have gone out after all; "Wysłane" is where the parent will look.
+            if case .messageNotConfirmed? = error as? APIError { Task { await loadSentMessages() } }
+            return report(error)
         }
     }
 

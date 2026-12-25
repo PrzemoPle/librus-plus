@@ -2,7 +2,9 @@ import SwiftUI
 
 struct RootView: View {
     @Environment(AppState.self) private var app
+    @Environment(TabLayout.self) private var layout
     @Environment(\.scenePhase) private var scenePhase
+    private let tapped = TappedNotification.shared
 
     var body: some View {
         ZStack {
@@ -19,7 +21,7 @@ struct RootView: View {
                     // navigation, so no detail view of the other child lingers.
                     MainTabView()
                         .environment(repo)
-                        .id(repo.account.login)
+                        .id("\(repo.account.login)#\(app.navigationEpoch)")
                         .transition(switchTransition)
                 } else {
                     LaunchView()
@@ -37,6 +39,16 @@ struct RootView: View {
             app.normalizeTimetableWeek()
             Task { await app.refreshFamily(onlyStale: true) }
         }
+        .onChange(of: tapped.route, initial: true) { openTappedNotification() }
+        .onChange(of: app.phase) { openTappedNotification() }
+    }
+
+    /// Before the login is known the notification waits for the next phase.
+    private func openTappedNotification() {
+        guard case .loggedIn = app.phase, let route = tapped.route else { return }
+        tapped.route = nil
+        let isInBar = layout.contains(route.target.tab)
+        Task { await app.open(route, isInBar: isInBar) }
     }
 
     /// A swipe between children slides the tabs the way the finger moved; a pick

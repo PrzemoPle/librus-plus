@@ -23,11 +23,13 @@ enum NotificationManager {
         try? await UNUserNotificationCenter.current().add(request)
     }
 
-    /// `student` — the child's name, shown as the subtitle when several are linked.
-    static func notifyNewGrades(_ grades: [GradeItem], student: String? = nil) async {
+    /// `child` — login of the child whose screen a tap opens. `student` — the child's
+    /// name, shown as the subtitle when several are linked.
+    static func notifyNewGrades(_ grades: [GradeItem], child: String, student: String? = nil) async {
         guard !grades.isEmpty else { return }
 
         let content = UNMutableNotificationContent()
+        content.userInfo = NotificationRoute(child: child, target: .list(.grades)).userInfo
         if let student { content.subtitle = student }
         if grades.count == 1, let g = grades.first {
             content.title = "Nowa ocena: \(g.raw)"
@@ -44,13 +46,15 @@ enum NotificationManager {
         await deliver(request)
     }
 
-    static func notifyTimetableChanges(_ lines: [String], student: String? = nil) async {
-        guard !lines.isEmpty else { return }
+    /// `changes` in plan order: a tap opens the day of the first one.
+    static func notifyTimetableChanges(_ changes: [TimetableChange], child: String, student: String? = nil) async {
+        guard let first = changes.first else { return }
         let content = UNMutableNotificationContent()
+        content.userInfo = NotificationRoute(child: child, target: .plan(day: first.date)).userInfo
         if let student { content.subtitle = student }
-        content.title = lines.count == 1 ? "Zmiana w planie lekcji"
-                                         : "Zmiany w planie lekcji (\(lines.count))"
-        content.body = lines.prefix(4).joined(separator: "\n")
+        content.title = changes.count == 1 ? "Zmiana w planie lekcji"
+                                           : "Zmiany w planie lekcji (\(changes.count))"
+        content.body = changes.prefix(4).map(\.summary).joined(separator: "\n")
         content.sound = .default
         let request = UNNotificationRequest(
             identifier: "timetable-\(UUID().uuidString)", content: content, trigger: nil
@@ -58,11 +62,13 @@ enum NotificationManager {
         await deliver(request)
     }
 
-    static func notifyNewMessages(_ messages: [MessageItem], student: String? = nil) async {
+    static func notifyNewMessages(_ messages: [MessageItem], child: String, student: String? = nil) async {
         guard !messages.isEmpty else { return }
         let content = UNMutableNotificationContent()
+        content.userInfo = NotificationRoute(child: child, target: .list(.messages)).userInfo
         if let student { content.subtitle = student }
         if messages.count == 1, let m = messages.first {
+            content.userInfo = NotificationRoute(child: child, target: .message(id: m.id)).userInfo
             content.title = "Nowa wiadomość"
             content.body = "\(m.correspondent): \(m.subject.isEmpty ? "(bez tematu)" : m.subject)"
         } else {

@@ -79,9 +79,7 @@ struct Diagnostics {
     private func checkMessages() async -> DiagnosticResult {
         let client = MessagesClient(session: session, account: account)
         do {
-            let list = try await client.inbox()
-            return DiagnosticResult(name: "Wiadomości (mostek)", ok: true,
-                                    detail: "\(list.count) wiadomości w skrzynce")
+            return DiagnosticResult(name: "Wiadomości (mostek)", ok: true, detail: try await client.checkup())
         } catch {
             // Deep probe: try every candidate inbox endpoint and report what each
             // returns, so we can see which API the current Librus serves.
@@ -116,7 +114,7 @@ struct Diagnostics {
         do {
             return try await MessagesClient(session: session, account: account).rawInboxHTML()
         } catch {
-            return "BŁĄD: \((error as? LocalizedError)?.errorDescription ?? "\(error)")"
+            return "BŁĄD: " + APIError.technicalDescription(error)
         }
     }
 

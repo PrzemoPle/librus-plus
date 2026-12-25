@@ -13,7 +13,24 @@ enum APIError: LocalizedError, Equatable {
     case notFound
     case server(code: Int, body: String?)
     case librus(code: String, message: String?)
+    /// The web inbox didn't open or looks different. The text is for the diagnostics.
     case messageBridgeFailed(String)
+    /// Librus refused to send, in its own words.
+    case messageRejected(String)
+    /// No word on whether the message went out; what Librus said instead, if anything.
+    case messageNotConfirmed(String?)
+    /// The file store gave no file. The text is for the diagnostics.
+    case fileUnavailable(String)
+
+    /// For the diagnostics report: what the parent sees plus what went wrong inside.
+    static func technicalDescription(_ error: Error) -> String {
+        switch error as? APIError {
+        case .messageBridgeFailed(let detail)?, .fileUnavailable(let detail)?:
+            return "\(error.localizedDescription) (\(detail))"
+        default:
+            return error.localizedDescription
+        }
+    }
 
     var errorDescription: String? {
         switch self {
@@ -43,8 +60,17 @@ enum APIError: LocalizedError, Equatable {
             return "Błąd serwera Librusa (\(code)). \(body ?? "")"
         case .librus(let code, let message):
             return message ?? "Błąd Librusa: \(code)"
-        case .messageBridgeFailed(let d):
-            return "Nie udało się zalogować do skrzynki wiadomości (\(d))."
+        case .messageBridgeFailed:
+            return "Nie udało się otworzyć skrzynki wiadomości. Spróbuj ponownie za chwilę."
+        case .messageRejected(let reason):
+            return "Librus nie wysłał wiadomości: \(reason)"
+        case .messageNotConfirmed(let answer):
+            let quote = answer.map { " Odpowiedział: „\($0)”." } ?? ""
+            return "Librus nie potwierdził wysłania.\(quote) Zanim wyślesz jeszcze raz, sprawdź "
+                + "w folderze Wysłane, czy wiadomość tam jest."
+        case .fileUnavailable:
+            return "Librus nie wydał tego pliku. Spróbuj ponownie za chwilę albo pobierz go na "
+                + "stronie Librusa."
         }
     }
 

@@ -23,4 +23,17 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     ) {
         completionHandler([.banner, .list, .sound])
     }
+
+    /// A tap on a notification: remembered here, acted on by `RootView`.
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        if response.actionIdentifier == UNNotificationDefaultActionIdentifier,
+           let route = NotificationRoute(userInfo: response.notification.request.content.userInfo) {
+            TappedNotification.shared.route = route
+        }
+        completionHandler()
+    }
 }

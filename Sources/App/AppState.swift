@@ -7,16 +7,19 @@ enum ChildSwitchDirection {
     case menu, forward, backward
 }
 
-/// Where a tap on the Pulpit leads, always for one particular child.
+/// Where a tap on the Pulpit or on a notification leads, always for one particular
+/// child.
 enum PulpitTarget: Equatable {
     case plan(day: Date)
     case event(id: Int)
+    case message(id: Int)
     case list(MainTab)
 
     var tab: MainTab {
         switch self {
         case .plan: return .timetable
         case .event: return .events
+        case .message: return .messages
         case .list(let tab): return tab
         }
     }
@@ -59,6 +62,12 @@ final class AppState {
     var focusedEventID: Int?
     /// Day to scroll to in Plan; set by the Pulpit and consumed by `TimetableView`.
     var focusedDay: Date?
+    /// Message to open in Wiadomości; set by a tapped notification and consumed by
+    /// `MessagesView`, as soon as the message is on the list.
+    var focusedMessageID: Int?
+    /// Goes up when a notification is tapped: `RootView` then rebuilds the tabs, so a
+    /// message or a form left open doesn't cover the screen that was asked for.
+    private(set) var navigationEpoch = 0
     /// Screen opened on top of the Pulpit when it has no tab of its own. Lives here
     /// because opening the other child's screen rebuilds the tabs.
     var openedFromPulpit: MainTab?
@@ -145,11 +154,33 @@ final class AppState {
             focusedDay = day
         case .event(let id):
             focusedEventID = id
+        case .message(let id):
+            focusedMessageID = id
         case .list:
             break
         }
         if isInBar { selectedTab = target.tab } else { openedFromPulpit = target.tab }
+        if case .message(let id) = target { await fetchFocusedMessage(id) }
         await repository?.refreshAllIfStale(week: timetableWeekStart)
+    }
+
+    /// Opens what a tapped notification is about.
+    func open(_ route: NotificationRoute, isInBar: Bool) async {
+        // The child may have been unlinked, or another parent has logged in since.
+        guard accounts.contains(where: { $0.login == route.child }) else { return }
+        lastSwitch = .menu
+        navigationEpoch += 1
+        openedFromPulpit = nil
+        if !isInBar { selectedTab = .dashboard }
+        await open(route.target, of: route.child, isInBar: isInBar)
+    }
+
+    /// The inbox on the phone may be older than the notification. Asked for twice at
+    /// most: a load already under way may have started before the message came.
+    private func fetchFocusedMessage(_ id: Int) async {
+        guard let repo = repository else { return }
+        for _ in 1...2 where !repo.hasInInbox(id) { await repo.loadMessages() }
+        if !repo.hasInInbox(id), focusedMessageID == id { focusedMessageID = nil }
     }
 
     /// True when `login` is the selected child afterwards.
@@ -222,6 +253,7 @@ final class AppState {
         accounts = []
         focusedEventID = nil
         focusedDay = nil
+        focusedMessageID = nil
         openedFromPulpit = nil
     }
 

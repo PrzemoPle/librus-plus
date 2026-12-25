@@ -1,133 +1,72 @@
 import SwiftUI
 
-/// Compose a new Synergia message. Librus picks recipients in two steps —
-/// first a category (Nauczyciele, Wychowawcy…), then the people inside it — so the
-/// picker mirrors that. Sending is confirmed explicitly before it leaves the device.
+/// A new Synergia message. Librus picks recipients in two steps — first a category
+/// (Nauczyciele, Wychowawcy…), then the people inside it — so the picker mirrors that.
 struct MessageComposeView: View {
     @Environment(DataRepository.self) private var repo
-    @Environment(\.dismiss) private var dismiss
 
+    @State private var writing: MessageWriting
     @State private var categories: [MessagesClient.RecipientCategory] = []
-    @State private var category: MessagesClient.RecipientCategory?
-    @State private var selectedPeople: [MessagesClient.Recipient] = []
+    @State private var isLoading = true
+    @State private var loadProblem: String?
 
-    @State private var subject = ""
-    @State private var text = ""
-    @State private var loading = true
-    @State private var sending = false
-    @State private var errorText: String?
-    @State private var confirm = false
-
-    private var selectedNames: String {
-        selectedPeople.map(\.name).joined(separator: ", ")
-    }
-
-    private var canSend: Bool {
-        !selectedPeople.isEmpty
-            && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && !sending
+    init(in repo: DataRepository) {
+        _writing = State(initialValue: MessageWriting(.newMessage, in: repo))
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section("Do") {
-                    if loading {
-                        HStack(spacing: Theme.Space.sm) {
-                            ProgressView()
-                            Text("Wczytywanie…").foregroundStyle(.secondary)
-                        }
-                    } else if !categories.isEmpty {
-                        NavigationLink {
-                            CategoryPicker(categories: categories,
-                                           category: $category,
-                                           selectedPeople: $selectedPeople)
-                                .environment(repo)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(selectedPeople.isEmpty ? "Wybierz odbiorców" : selectedNames)
-                                    .foregroundStyle(selectedPeople.isEmpty ? Color.secondary : Color.primary)
-                                    .lineLimit(2)
-                                if let category, !selectedPeople.isEmpty {
-                                    Text(category.name).font(.caption2).foregroundStyle(.secondary)
-                                }
-                            }
-                        }
-                    } else {
-                        Text(errorText ?? "Nie udało się wczytać odbiorców.")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .textSelection(.enabled)
-                    }
-                }
-
-                Section("Temat") {
-                    TextField("Temat", text: $subject)
-                }
-
-                Section("Treść") {
-                    TextEditor(text: $text).frame(minHeight: 180)
-                }
-
-                if let errorText, !categories.isEmpty {
-                    Section {
-                        Text(errorText)
-                            .font(.footnote)
-                            .foregroundStyle(Color.negative)
-                            .textSelection(.enabled)
-                    }
+        let people = writing.draft.people
+        let names = people.map(\.name).joined(separator: ", ")
+        MessageForm(writing: writing, title: "Nowa wiadomość", recipientIDs: people.map(\.id),
+                    recipientNames: names) {
+            if !people.isEmpty || !categories.isEmpty {
+                recipientsLink(names)
+            } else if isLoading {
+                HStack(spacing: Theme.Space.sm) {
+                    ProgressView()
+                    Text("Wczytywanie…").foregroundStyle(.secondary)
                 }
             }
-            .navigationTitle("Nowa wiadomość")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Anuluj") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Wyślij") { confirm = true }.disabled(!canSend)
-                }
+            if let loadProblem {
+                ErrorBanner(message: loadProblem) { Task { await loadCategories() } }
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
             }
-            .overlay {
-                if sending {
-                    ProgressView("Wysyłanie…")
-                        .padding()
-                        .glassPanel()
-                }
-            }
-            .confirmationDialog("Wysłać wiadomość?", isPresented: $confirm, titleVisibility: .visible) {
-                Button("Wyślij") { send() }
-                Button("Anuluj", role: .cancel) {}
-            } message: {
-                Text("Do: \(selectedNames)\nTemat: \(subject.isEmpty ? "(bez tematu)" : subject)")
-            }
-            .task { await loadCategories() }
+        } footer: {
+            EmptyView()
         }
+        .task { await loadCategories() }
+    }
+
+    /// Recipients from a draft can be sent to right away; changing them has to wait
+    /// for the list.
+    private func recipientsLink(_ names: String) -> some View {
+        NavigationLink {
+            CategoryPicker(categories: categories,
+                           category: $writing.draft.category,
+                           selectedPeople: $writing.draft.people)
+                .environment(repo)
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(names.isEmpty ? "Wybierz odbiorców" : names)
+                    .foregroundStyle(names.isEmpty ? Color.secondary : Color.primary)
+                    .lineLimit(2)
+                if let category = writing.draft.category, !names.isEmpty {
+                    Text(category.name).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .disabled(categories.isEmpty)
     }
 
     private func loadCategories() async {
-        loading = true
+        isLoading = true
+        loadProblem = nil
         let result = await repo.loadRecipientCategories()
+        guard !Task.isCancelled else { return }
         categories = result.categories
-        errorText = result.error
-        loading = false
-    }
-
-    private func send() {
-        sending = true
-        errorText = nil
-        Task {
-            let failure = await repo.sendMessage(
-                to: selectedPeople.map(\.id), subject: subject, body: text, category: category)
-            sending = false
-            if let failure {
-                errorText = failure
-                Haptics.warning()
-            } else {
-                Haptics.success()
-                dismiss()
-            }
-        }
+        loadProblem = result.error
+        isLoading = false
     }
 }
 
@@ -187,11 +126,7 @@ private struct PeoplePicker: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if people.isEmpty {
                 ScrollView {
-                    Text(errorText ?? "Brak osób w tej kategorii.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    ErrorBanner(message: errorText ?? "Brak osób w tej kategorii.") { Task { await load() } }
                         .padding(Theme.Space.lg)
                 }
             } else {
@@ -244,14 +179,14 @@ private struct PeoplePicker: View {
     private func load() async {
         loading = true
         let result = await repo.loadRecipients(in: category)
+        guard !Task.isCancelled else { return }
         people = result.list?.people ?? []
         allowsMultiple = result.list?.allowsMultiple ?? true
         errorText = result.error
-        // Restore previous ticks if we come back to the same category.
-        if category_?.id == category.id {
+        // Restore previous ticks if we come back to the same category. Not after a
+        // failure: against an empty list they would all be dropped.
+        if !people.isEmpty, category_?.id == category.id {
             selected = Set(selectedPeople.map(\.id))
-        } else {
-            selected = []
         }
         loading = false
     }

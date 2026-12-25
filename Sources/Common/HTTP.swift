@@ -4,6 +4,7 @@ enum HTTP {
     #if DEBUG
     /// Test seam: `URLProtocol` classes that answer instead of the network.
     static var testProtocols: [AnyClass] = []
+    static var testCookies: [HTTPCookie] = []
     #endif
 
     /// Base for every session. The system default lets one request drag on for up to
@@ -14,6 +15,7 @@ enum HTTP {
         config.timeoutIntervalForResource = 60
         #if DEBUG
         if !testProtocols.isEmpty { config.protocolClasses = testProtocols }
+        testCookies.forEach { config.httpCookieStorage?.setCookie($0) }
         #endif
         return config
     }
