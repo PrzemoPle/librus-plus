@@ -24,19 +24,19 @@ Punkty 1–4 są w TestFlight od buildu 1.1.0 (1005), punkt 5 od 1.2.0 (1007), 1
 
 Kolejność ustalona 25.12.2026. Robimy wersja po wersji; każda trafia do TestFlight osobno.
 
-### 1.3.3 — aplikacja nie może pokazywać nieprawdy
+### 1.3.3 — aplikacja nie może pokazywać nieprawdy (w TestFlight od 25.12.2026, build 1012)
 
-11. **Plan zawsze świeży** — pobierany przy starcie, po zmianie dziecka i przy wejściu w Plan. Dopóki plan nie jest sprawdzony, Pulpit pisze „Sprawdzam plan”, a nie „Dziś nie ma lekcji”.
-12. **Dwie lekcje o tej samej godzinie** — obie widoczne z właściwą nazwą (np. Religia i Etyka).
-13. **Wiadomości od startu** — skrzynka pobierana przy uruchomieniu; „Brak wiadomości” dopiero po sprawdzeniu.
-14. **Awarie Librusa nie psują danych i nie są ukrywane** — nazwy przedmiotów i wagi ocen zapisane na telefonie, komunikat, czego nie udało się odświeżyć.
-15. **Zapis danych po wylogowaniu i ponownym zalogowaniu.**
-16. **Plakietka „NOWE”** znika po otwarciu ocen, a nie po wysłaniu powiadomienia.
-17. **Powiadomienie o zmianie sali.**
-18. **Hasło tylko wtedy, gdy trzeba** — błąd sieci nie uruchamia pełnego logowania; limit czasu na odpowiedź Librusa.
-19. **Drobne** — ekran logowania przewija się na małym telefonie, „sala gimn.” bez podwójnego słowa, stała kolejność przedmiotów we Frekwencji.
-20. **Odwołane lekcje i zastępstwa na Pulpicie**, wszystkie pozostałe lekcje zamiast czterech.
-21. **Czytelność** — ciemniejsze tła ocen w jasnym motywie, ciemne cyfry w ciemnym; liczby po polsku („3,57”, „waga 5”).
+11. ~~**Plan zawsze świeży**~~ — pobierany przy starcie, po zmianie dziecka i przy wejściu w Plan. Dopóki plan nie jest sprawdzony, Pulpit pisze „Sprawdzam plan”, a nie „Dziś nie ma lekcji”.
+12. ~~**Dwie lekcje o tej samej godzinie**~~ — obie widoczne z właściwą nazwą (np. Religia i Etyka).
+13. ~~**Wiadomości od startu**~~ — skrzynka pobierana przy uruchomieniu; „Brak wiadomości” dopiero po sprawdzeniu.
+14. ~~**Awarie Librusa nie psują danych i nie są ukrywane**~~ — nazwy przedmiotów i wagi ocen zapisane na telefonie, komunikat, czego nie udało się odświeżyć.
+15. ~~**Zapis danych po wylogowaniu i ponownym zalogowaniu.**~~
+16. ~~**Plakietka „NOWE”**~~ znika po otwarciu ocen, a nie po wysłaniu powiadomienia.
+17. ~~**Powiadomienie o zmianie sali.**~~
+18. ~~**Hasło tylko wtedy, gdy trzeba**~~ — błąd sieci nie uruchamia pełnego logowania; limit czasu na odpowiedź Librusa.
+19. ~~**Drobne**~~ — ekran logowania przewija się na małym telefonie, „sala gimn.” bez podwójnego słowa, stała kolejność przedmiotów we Frekwencji.
+20. ~~**Odwołane lekcje i zastępstwa na Pulpicie**~~, wszystkie pozostałe lekcje zamiast czterech.
+21. ~~**Czytelność**~~ — ciemniejsze tła ocen w jasnym motywie, ciemne cyfry w ciemnym; liczby po polsku („3,57”, „waga 5”).
 
 ### 1.4.0 — Pulpit rodzinny
 
