@@ -32,6 +32,17 @@ final class LinkedTextTests: XCTestCase {
         }
     }
 
+    func testOnlyAnAddressWithAHouseNumberOpensTheMap() throws {
+        let map = try XCTUnwrap(links("Zbiórka: ul. Przykładowa 5, 60-001 Poznań").first.flatMap(URLComponents.init(string:)))
+        XCTAssertEqual(map.host, "maps.apple.com")
+        XCTAssertEqual(map.queryItems?.first?.value, "ul. Przykładowa 5, 60-001 Poznań")
+
+        // The system takes both for addresses.
+        for text in ["Pani Kwiatowa, 60-001 Poznań", "Szkoła, 60-001 Poznań"] {
+            XCTAssertEqual(links(text), [], text)
+        }
+    }
+
     func testDigitsInsideAWebAddressStayPartOfIt() {
         XCTAssertEqual(links("https://example.com/600100200"), ["https://example.com/600100200"])
     }

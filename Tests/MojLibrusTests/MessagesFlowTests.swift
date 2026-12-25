@@ -174,6 +174,35 @@ final class MessagesFlowTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "%PDF-1.4")
     }
 
+    func testAFileThatIsNotReadyIsNotDownloaded() async {
+        FakeLibrus.answer(filePage, with: .init(
+            status: 302, headers: ["Location": "https://sandbox.librus.pl/index.php?action=CSTryToDownload&singleUseKey=K1"]))
+        FakeLibrus.answer("POST /index.php", with: .json(#"{"status":"expired"}"#))
+        FakeLibrus.answer("/index.php?action=CSDownload&singleUseKey=K1", with: pdf())
+        let repo = repository()
+
+        let error = await failure { try await repo.fetchFile(of: regulamin) }
+
+        guard case .fileUnavailable? = error else { return XCTFail("\(String(describing: error))") }
+        XCTAssertEqual(FakeLibrus.requests(containing: "CSDownload"), [])
+    }
+
+    func testAnAttachmentBehindAnExpiredSessionIsAskedForOnceMore() async {
+        // Arrange
+        let repo = repository()
+        await repo.loadMessages()
+        FakeLibrus.answer(filePage, with: .init(status: 302, headers: ["Location": "https://synergia.librus.pl/loguj"]))
+        FakeLibrus.forgetRequests()
+
+        // Act
+        let error = await failure { try await repo.fetchFile(of: regulamin) }
+
+        // Assert
+        guard case .fileUnavailable? = error else { return XCTFail("\(String(describing: error))") }
+        XCTAssertEqual(FakeLibrus.requests(containing: filePage).count, 2)
+        XCTAssertEqual(FakeLibrus.requests(containing: "AutoLoginToken").count, 1)
+    }
+
     func testNoOtherServerIsAskedForAChildsFile() async {
         FakeLibrus.answer(filePage, with: .init(status: 302, headers: ["Location": "https://example.com/GetFile/abc"]))
         let repo = repository()
