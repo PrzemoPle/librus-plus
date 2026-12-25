@@ -19,12 +19,19 @@ struct MessageComposeView: View {
         let names = people.map(\.name).joined(separator: ", ")
         MessageForm(writing: writing, title: "Nowa wiadomość", recipientIDs: people.map(\.id),
                     recipientNames: names) {
-            if !people.isEmpty || !categories.isEmpty {
-                recipientsLink(names)
-            } else if isLoading {
-                HStack(spacing: Theme.Space.sm) {
-                    ProgressView()
-                    Text("Wczytywanie…").foregroundStyle(.secondary)
+            if loadProblem == nil || !people.isEmpty {
+                Section("Do") {
+                    if !categories.isEmpty {
+                        recipientsLink(names)
+                    } else if !people.isEmpty {
+                        // From a draft: can be sent to right away, but not changed yet.
+                        recipientsLabel(names)
+                    } else if isLoading {
+                        HStack(spacing: Theme.Space.sm) {
+                            ProgressView()
+                            Text("Wczytywanie…").foregroundStyle(.secondary)
+                        }
+                    }
                 }
             }
             if let loadProblem {
@@ -38,8 +45,6 @@ struct MessageComposeView: View {
         .task { await loadCategories() }
     }
 
-    /// Recipients from a draft can be sent to right away; changing them has to wait
-    /// for the list.
     private func recipientsLink(_ names: String) -> some View {
         NavigationLink {
             CategoryPicker(categories: categories,
@@ -47,16 +52,19 @@ struct MessageComposeView: View {
                            selectedPeople: $writing.draft.people)
                 .environment(repo)
         } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(names.isEmpty ? "Wybierz odbiorców" : names)
-                    .foregroundStyle(names.isEmpty ? Color.secondary : Color.primary)
-                    .lineLimit(2)
-                if let category = writing.draft.category, !names.isEmpty {
-                    Text(category.name).font(.caption).foregroundStyle(.secondary)
-                }
+            recipientsLabel(names)
+        }
+    }
+
+    private func recipientsLabel(_ names: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(names.isEmpty ? "Wybierz odbiorców" : names)
+                .foregroundStyle(names.isEmpty ? Color.secondary : Color.primary)
+                .lineLimit(2)
+            if let category = writing.draft.category, !names.isEmpty {
+                Text(category.name).font(.caption).foregroundStyle(.secondary)
             }
         }
-        .disabled(categories.isEmpty)
     }
 
     private func loadCategories() async {

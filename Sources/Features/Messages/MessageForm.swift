@@ -24,7 +24,7 @@ struct MessageForm<Recipients: View, Footer: View>: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Do") { recipients }
+                recipients
                 Section("Temat") {
                     TextField("Temat", text: $writing.draft.subject)
                 }
@@ -122,7 +122,7 @@ struct MessageReplyView: View {
     var body: some View {
         MessageForm(writing: writing, title: "Odpowiedź", recipientIDs: [recipientID],
                     recipientNames: message.correspondent) {
-            Text(message.correspondent)
+            Section("Do") { Text(message.correspondent) }
         } footer: {
             Section("Wiadomość, na którą odpowiadasz") {
                 LinkedText(original.text.isEmpty ? "(brak treści)" : original.text)

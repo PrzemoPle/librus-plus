@@ -25,7 +25,7 @@ struct MessageDetailView: View {
                 Divider().padding(.vertical, Theme.Space.xs)
 
                 if recipientID != nil, let draft = repo.draft(.reply(to: message.id)) {
-                    draftCard(draft)
+                    draftCard(draft).padding(.bottom, Theme.Space.sm)
                 }
                 if let content {
                     LinkedText(content.text.isEmpty ? "(brak treści)" : content.text)

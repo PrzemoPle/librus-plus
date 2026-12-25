@@ -171,7 +171,8 @@ private struct MessageRow: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
                 if hasDraft {
-                    Label("Niewysłana odpowiedź", systemImage: "square.and.pencil")
+                    // One text, because a list lays the icon of a `Label` out in a column.
+                    Text("\(Image(systemName: "square.and.pencil")) Niewysłana odpowiedź")
                         .font(.caption)
                         .foregroundStyle(.tint)
                 }
