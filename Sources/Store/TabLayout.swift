@@ -65,24 +65,32 @@ enum MainTab: String, CaseIterable, Identifiable, Codable {
 }
 
 /// Which three screens sit between Pulpit and Więcej, and in what order.
-/// Stored per phone; the default matches the original app.
+/// Stored per phone.
 @MainActor
 @Observable
 final class TabLayout {
     static let shared = TabLayout()
 
     static let slots = 3
-    static let defaultBar: [MainTab] = [.grades, .timetable, .attendance]
+    static let defaultBar: [MainTab] = [.grades, .timetable, .messages]
+    /// The default before 1.4.0. A phone that already used the app keeps it.
+    static let originalBar: [MainTab] = [.grades, .timetable, .attendance]
     private static let storageKey = "tabLayout.v1"
 
     private(set) var bar: [MainTab]
     @ObservationIgnored private let defaults: UserDefaults
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard, isNewUser: Bool = Cache.isEmpty) {
         self.defaults = defaults
         let stored = (defaults.array(forKey: Self.storageKey) as? [String] ?? [])
             .compactMap(MainTab.init(rawValue:))
-        bar = Self.validated(stored) ?? Self.defaultBar
+        if let valid = Self.validated(stored) {
+            bar = valid
+        } else {
+            bar = isNewUser ? Self.defaultBar : Self.originalBar
+            // Settled once: by the next launch a new user has data on the phone too.
+            save()
+        }
     }
 
     /// Screens that stay on the Więcej list.

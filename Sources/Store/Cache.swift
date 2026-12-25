@@ -54,6 +54,12 @@ enum Cache {
         return try? decoder.decode(type, from: data)
     }
 
+    /// True until the first sync after installing the app (or after logging out).
+    static var isEmpty: Bool {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
+        return !names.contains { $0.hasSuffix(".json") }
+    }
+
     /// Wipes every file. The empty directory comes straight back: the next person
     /// to log in does so in the same run of the app and needs somewhere to save.
     static func clearAll() {
