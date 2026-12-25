@@ -1,8 +1,8 @@
 import XCTest
 @testable import MojLibrus
 
-/// Raw plan -> lessons, today's headline, and what counts as a change worth a
-/// notification.
+/// Raw plan -> lessons, what is said about a day, and what counts as a change worth
+/// a notification.
 final class TimetableTests: XCTestCase {
     private let account = "test-timetable"
 
@@ -57,40 +57,53 @@ final class TimetableTests: XCTestCase {
         XCTAssertEqual(days.first?.entries.first?.classroom, "sala gimn.")
     }
 
-    // MARK: - Today
+    func testAReplacedSubjectIsRemembered() throws {
+        let json = """
+        {"Timetable":{"2026-12-21":[[{"LessonNo":1,"HourFrom":"08:00","HourTo":"08:45","Subject":{"Id":1,"Name":"Etyka"},
+          "IsSubstitutionClass":true,"OrgSubject":{"Id":2,"Name":"Historia"}}]]}}
+        """
+        let raw = try JSONDecoder().decode(RawTimetableResponse.self, from: Data(json.utf8))
 
-    func testCancelledLessonIsNeverNowOrNext() {
+        let entry = try XCTUnwrap(TimetableMapper.days(from: raw.days, rooms: LookupTable()).first?.entries.first)
+
+        XCTAssertEqual(entry.subject, "Etyka")
+        XCTAssertEqual(entry.originalSubject, "Historia")
+    }
+
+    // MARK: - One day
+
+    func testCancelledLessonIsNeverNowOrNextAndDoesNotCountAsAnHour() {
         let first = entry(1, "Przyroda", "08:00", "08:45", cancelled: true)
         let second = entry(2, "Matematyka", "08:55", "09:40")
-        let today = TodayLessons(all: [first, second], nowMinutes: 8 * 60 + 10)
 
-        XCTAssertEqual(today.headline, .next([second]))
-        XCTAssertEqual(today.listed, [first, second], "odwołana lekcja ma być widoczna na liście")
+        XCTAssertEqual(DayLessons(all: [first, second], nowMinutes: 8 * 60 + 10).headline, .starts([second]))
+        XCTAssertEqual(DayLessons(all: [first, second]).hours, "8:55–9:40")
+        XCTAssertEqual(DayLessons(all: [first, second]).summary, "1 lekcja: Matematyka, sala 12")
     }
 
     func testBothGroupsAreShownAtTheSameHour() {
-        let religion = entry(1, "Religia", "08:00", "08:45"), ethics = entry(1, "Etyka", "08:00", "08:45")
+        let religion = entry(1, "Religia", "08:00", "08:45", room: nil), ethics = entry(1, "Etyka", "08:00", "08:45", room: nil)
         let later = entry(2, "Matematyka", "08:55", "09:40")
+        func lessons(at minutes: Int?) -> DayLessons { DayLessons(all: [religion, ethics, later], nowMinutes: minutes) }
 
-        XCTAssertEqual(TodayLessons(all: [religion, ethics, later], nowMinutes: 7 * 60).headline, .next([religion, ethics]))
-        XCTAssertEqual(TodayLessons(all: [religion, ethics, later], nowMinutes: 8 * 60).headline, .ongoing([religion, ethics]))
+        XCTAssertEqual(lessons(at: nil).summary, "2 lekcje, pierwsza: Religia lub Etyka")
+        XCTAssertEqual(lessons(at: 7 * 60).headline, .starts([religion, ethics]))
+        XCTAssertEqual(lessons(at: 8 * 60).summary, "Teraz: Religia lub Etyka, do\u{00A0}8:45")
+        XCTAssertEqual(lessons(at: 8 * 60 + 50).summary, "Następna o\u{00A0}8:55: Matematyka, sala 12")
     }
 
     func testAnEndedDayACancelledDayAndAFreeDayAreDifferentThings() {
         let held = entry(1, "Matematyka", "08:00", "08:45")
         let cancelled = entry(1, "Matematyka", "08:00", "08:45", cancelled: true)
 
-        XCTAssertEqual(TodayLessons(all: [held], nowMinutes: 15 * 60).headline, .finished)
-        XCTAssertEqual(TodayLessons(all: [cancelled], nowMinutes: 7 * 60).headline, .allCancelled)
-        XCTAssertEqual(TodayLessons(all: [], nowMinutes: 7 * 60).headline, .free)
-    }
+        XCTAssertEqual(DayLessons(all: [held], nowMinutes: 15 * 60).headline, .finished)
+        XCTAssertEqual(DayLessons(all: [cancelled], nowMinutes: 7 * 60).headline, .allCancelled)
+        XCTAssertEqual(DayLessons(all: [], nowMinutes: 7 * 60).headline, .free)
 
-    func testTheWholeDayIsListedNotJustFourLessons() {
-        let lessons = (1...7).map { entry($0, "Lekcja \($0)", String(format: "%02d:00", 7 + $0), String(format: "%02d:45", 7 + $0)) }
-
-        XCTAssertEqual(TodayLessons(all: lessons, nowMinutes: 7 * 60).listed.count, 7)
-        XCTAssertEqual(TodayLessons(all: lessons, nowMinutes: 12 * 60).listed.count, 3)
-        XCTAssertEqual(TodayLessons(all: lessons, nowMinutes: 20 * 60).listed.count, 7)
+        // A cancelled day is news until the hour it would have ended.
+        XCTAssertFalse(DayLessons(all: [cancelled], nowMinutes: 7 * 60).isOver)
+        XCTAssertTrue(DayLessons(all: [cancelled], nowMinutes: 8 * 60 + 45).isOver)
+        XCTAssertNil(DayLessons(all: [cancelled]).hours)
     }
 
     // MARK: - Changes

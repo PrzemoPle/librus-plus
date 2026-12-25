@@ -21,9 +21,11 @@ struct TimetableView: View {
     private var days: [TimetableDay] { repo.timetableWeeks[weekKey] ?? [] }
     private var isCurrentWeek: Bool { LibrusDate.isSameDay(weekStart, LibrusDate.weekStart()) }
 
-    /// `id` of today's day card, when the shown week actually contains today.
-    private var todayID: Date? {
-        days.first { LibrusDate.isSameDay($0.date, Date()) }?.date
+    /// `id` of the card to scroll to: the day tapped on the Pulpit, otherwise today.
+    /// Nil when the shown week contains neither.
+    private var targetID: Date? {
+        let wanted = app.focusedDay ?? Date()
+        return days.first { LibrusDate.isSameDay($0.date, wanted) }?.date
     }
 
     var body: some View {
@@ -61,10 +63,13 @@ struct TimetableView: View {
                     // The week header has its own swipe (previous / next week), so
                     // the child swipe covers only the lesson list.
                     .childSwipe()
-                    .onAppear { jumpToToday(proxy, animated: false) }
-                    .onChange(of: weekKey) { jumpToToday(proxy, animated: false) }
-                    .onChange(of: days.count) { jumpToToday(proxy, animated: false) }
-                    .onChange(of: jumpTick) { jumpToToday(proxy, animated: true) }
+                    .onAppear { jump(proxy, animated: false) }
+                    .onChange(of: weekKey) { jump(proxy, animated: false) }
+                    .onChange(of: days.count) { jump(proxy, animated: false) }
+                    .onChange(of: jumpTick) { jump(proxy, animated: true) }
+                    .onChange(of: app.focusedDay) { _, day in
+                        if day != nil { jump(proxy, animated: false) }
+                    }
                 }
             }
         }
@@ -76,6 +81,7 @@ struct TimetableView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Dziś") {
                     Haptics.tap()
+                    app.focusedDay = nil
                     withAnimation(Theme.Motion.standard) { app.timetableWeekStart = LibrusDate.weekStart() }
                     jumpTick &+= 1
                 }
@@ -89,10 +95,12 @@ struct TimetableView: View {
         }
     }
 
-    private func jumpToToday(_ proxy: ScrollViewProxy, animated: Bool) {
-        let id = todayID
+    private func jump(_ proxy: ScrollViewProxy, animated: Bool) {
+        guard let id = targetID else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-            guard let id else { return }
+            // Cleared only here: opening another week from the Pulpit triggers several
+            // jumps at once and all of them have to agree on the day.
+            app.focusedDay = nil
             if animated {
                 withAnimation(Theme.Motion.standard) { proxy.scrollTo(id, anchor: .top) }
             } else {
@@ -186,6 +194,7 @@ struct TimetableView: View {
 
     private func shift(_ d: Int) {
         Haptics.selection()
+        app.focusedDay = nil
         withAnimation(Theme.Motion.standard) { app.timetableWeekStart = LibrusDate.addDays(d, to: weekStart) }
     }
 

@@ -45,8 +45,15 @@ enum TimetableMapper {
             originalDate: moved ? orgDate : nil,
             isCancelled: l.isCancelled,
             isSubstitution: l.isSubstitution,
-            note: note(for: l, movedFrom: moved ? orgDate : nil)
+            note: note(for: l, movedFrom: moved ? orgDate : nil),
+            originalSubject: l.isSubstitution ? replacedSubject(of: l) : nil
         )
+    }
+
+    /// Name of the planned subject when it isn't the one taking place.
+    private static func replacedSubject(of l: RawLesson) -> String? {
+        guard let name = l.orgSubject?.name, !name.isEmpty, name != l.subject?.name else { return nil }
+        return name
     }
 
     private static func note(for l: RawLesson, movedFrom orgDate: Date?) -> String? {
@@ -57,7 +64,7 @@ enum TimetableMapper {
         if let orgDate {
             parts.append("(było: \(orgDate.weekdayName.capitalized) \(orgDate.dayMonthShort))")
         }
-        if let orgName = l.orgSubject?.name, !orgName.isEmpty, orgName != l.subject?.name {
+        if let orgName = replacedSubject(of: l) {
             parts.append(orgDate == nil ? "(było: \(orgName))" : "— \(orgName)")
         }
         if let orgTeacher = l.orgTeacher?.displayName { parts.append(orgTeacher) }

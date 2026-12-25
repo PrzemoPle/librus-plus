@@ -44,12 +44,19 @@ enum CalendarSync {
 
     // MARK: - Sync
 
-    @discardableResult
+    /// The children sync side by side but share one calendar: two first passes at
+    /// once would each find none and create their own. One at a time, then.
+    @globalActor actor Queue {
+        static let shared = Queue()
+    }
+
     /// `account` scopes the mirror to one child; `label` (the child's name) is
     /// prefixed to every title when more than one child is linked.
     /// `adoptsLegacy`: builds before the child switcher planted entries without a
     /// child tag. They all belong to the child those builds showed, so exactly one
     /// child's sync may adopt (and prune) them — every other child ignores them.
+    @discardableResult
+    @Queue
     static func sync(
         events items: [CalendarEvent], bellSchedule: [BellPeriod],
         account: String, label: String? = nil, adoptsLegacy: Bool = false

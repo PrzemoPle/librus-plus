@@ -39,8 +39,11 @@ final class DataRepository {
     /// Logged out: a request still on its way must not bring the data back.
     @ObservationIgnored private var isClosed = false
 
-    /// True for the child currently on screen — only that one feeds the widget.
-    @ObservationIgnored var isActive = false
+    /// True for the selected child — only that one feeds the widget. Every child is
+    /// kept fresh, so a switch may not bring a new download; publish what is here.
+    @ObservationIgnored var isActive = false {
+        didSet { if isActive, !oldValue, !timetableWeeks.isEmpty { publishToWidget() } }
+    }
     /// Prefix for calendar entries when more than one child is linked.
     @ObservationIgnored var calendarLabel: String?
     /// True for the child that older builds showed (first in portal order): only
@@ -107,6 +110,16 @@ final class DataRepository {
         return seen.grades.newOnes(in: allGradeIDs).count
     }
 
+    /// The same grades, newest first.
+    var unseenGrades: [GradeItem] {
+        _ = gradeSeenTick
+        let new = seen.grades.newOnes(in: allGradeIDs)
+        guard !new.isEmpty else { return [] }
+        return subjectGrades.flatMap(\.grades)
+            .filter { new.contains($0.id) }
+            .sorted { ($0.date ?? .distantPast, $0.id) > ($1.date ?? .distantPast, $1.id) }
+    }
+
     func isGradeUnseen(_ grade: GradeItem) -> Bool {
         _ = gradeSeenTick
         return seen.grades.newOnes(in: allGradeIDs).contains(grade.id)
@@ -114,6 +127,12 @@ final class DataRepository {
 
     func markGradesSeen() {
         seen.grades.merge(allGradeIDs)
+        gradeSeenTick &+= 1
+    }
+
+    /// Opened from the Pulpit: the other new grades are still waiting.
+    func markGradeSeen(_ grade: GradeItem) {
+        seen.grades.merge([grade.id])
         gradeSeenTick &+= 1
     }
 
@@ -448,7 +467,8 @@ final class DataRepository {
                 subject: lookups.subjects[e.subject?.id],
                 teacher: lookups.users[e.createdBy?.id],
                 lessonNo: e.lessonNo,
-                time: e.timeFrom
+                // Midnight is a blank hour, not a time anyone meets at.
+                time: e.timeFrom.flatMap { LibrusDate.minutesOfDay($0) == 0 ? nil : $0 }
             )
         }.sorted { ($0.date ?? .distantFuture) < ($1.date ?? .distantFuture) }
         return true
@@ -504,12 +524,11 @@ final class DataRepository {
 
     // MARK: - Timetable
 
-    /// What the dashboard may say about today.
-    var todayPlan: TodayPlan {
-        let key = LibrusDate.ymdString(LibrusDate.weekStart())
+    /// What the Pulpit may say about this child's lessons on `date`.
+    func dayPlan(on date: Date) -> DayPlan {
+        let key = LibrusDate.ymdString(LibrusDate.weekStart(of: date))
         if let week = timetableWeeks[key] {
-            let today = week.first { LibrusDate.isSameDay($0.date, Date()) }
-            return .known(TodayLessons(all: today?.entries ?? []))
+            return .known(week.first { LibrusDate.isSameDay($0.date, date) }?.entries ?? [])
         }
         if let error = timetableErrors[key], !loadingWeeks.contains(key) { return .unavailable(error) }
         return .checking
@@ -523,7 +542,8 @@ final class DataRepository {
         return "Nie udało się odświeżyć planu. Stan z \(synced.formattedPL("d MMM, HH:mm"))."
     }
 
-    /// This week — the dashboard and the widget live off it — plus the one shown in Plan.
+    /// This week, the one shown in Plan, and as many weeks as it takes to reach the
+    /// next day with lessons: on a Friday the phone already has to know Monday.
     private func loadTimetables(including week: Date, maxAge: TimeInterval = 90) async {
         let current = LibrusDate.weekStart()
         async let first: Void = loadTimetableIfStale(weekStart: current, maxAge: maxAge)
@@ -531,6 +551,17 @@ final class DataRepository {
             await loadTimetableIfStale(weekStart: week, maxAge: maxAge)
         }
         await first
+
+        let today = LibrusDate.today
+        for ahead in 0..<SchoolDay.weeksSearched {
+            let start = LibrusDate.addDays(7 * ahead, to: current)
+            // The two fetched above don't need a second request.
+            if ahead > 0, !LibrusDate.isSameDay(start, week) {
+                await loadTimetableIfStale(weekStart: start, maxAge: maxAge)
+            }
+            guard let days = timetableWeeks[LibrusDate.ymdString(start)] else { return }
+            if days.contains(where: { $0.date > today && !$0.entries.isEmpty }) { return }
+        }
     }
 
     func loadTimetableIfStale(weekStart: Date, maxAge: TimeInterval = 90) async {
@@ -564,10 +595,7 @@ final class DataRepository {
             seen.markTimetableChangesSeen(upcomingChanges)
         }
         saveCache()
-        if isActive {
-            SharedStore.publishTimetable(upcomingDays(), student: account.shortName)
-            WidgetRefresher.reload()
-        }
+        if isActive { publishToWidget() }
     }
 
     // MARK: - Messages
@@ -698,13 +726,30 @@ final class DataRepository {
 
     var unreadMessageCount: Int { unreadMessageCountLocal }
 
-    var upcomingEventCount: Int {
-        events.filter { !$0.isPast }.count
+    /// What waits for this child's parents, for the family list on the Pulpit.
+    var unread: UnreadItem.Source {
+        UnreadItem.Source(account: account,
+                          messages: messagesInbox.filter { !isMessageRead($0) },
+                          announcements: announcements.filter { !isAnnouncementRead($0) })
     }
 
-    /// Nearest not-yet-past event, for the dashboard.
-    var nextEvent: CalendarEvent? {
-        events.filter { !$0.isPast }.min { ($0.date ?? .distantFuture) < ($1.date ?? .distantFuture) }
+    func isRead(_ content: UnreadItem.Content) -> Bool {
+        switch content {
+        case .message(let message): return isMessageRead(message)
+        case .announcement(let item): return isAnnouncementRead(item)
+        }
+    }
+
+    func markRead(_ content: UnreadItem.Content) {
+        guard !isRead(content) else { return }
+        switch content {
+        case .message(let message): setMessageRead(message, read: true)
+        case .announcement(let item): markAnnouncementRead(item)
+        }
+    }
+
+    func events(on day: Date) -> [CalendarEvent] {
+        events.filter { event in event.date.map { LibrusDate.isSameDay($0, day) } ?? false }
     }
 
     // MARK: - Joining helpers
@@ -775,6 +820,11 @@ final class DataRepository {
     }
 
     // MARK: - Widget feed
+
+    private func publishToWidget() {
+        SharedStore.publishTimetable(upcomingDays(), student: account.shortName)
+        WidgetRefresher.reload()
+    }
 
     private func upcomingDays() -> [SharedStore.WidgetTimetable.Day] {
         let today = LibrusDate.today

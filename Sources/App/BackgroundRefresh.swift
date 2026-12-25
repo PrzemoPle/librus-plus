@@ -26,7 +26,8 @@ enum BackgroundRefresh {
     /// so bouncing in and out doesn't re-hit every endpoint on each switch.
     private static let lastForegroundCheckKey = "lastForegroundNotificationCheck"
 
-    static func runForegroundChecksIfDue(
+    /// On the main actor, so two children refreshed together can't both find it due.
+    @MainActor static func runForegroundChecksIfDue(
         session: LibrusSession, minInterval: TimeInterval = 15 * 60
     ) async {
         guard anyEnabled else { return }

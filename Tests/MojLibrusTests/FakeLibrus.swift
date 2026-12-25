@@ -7,6 +7,7 @@ final class FakeLibrus: URLProtocol {
     struct Answer {
         var status = 200
         var body = "{}"
+        var headers: [String: String] = [:]
         /// Seconds before the answer goes out.
         var delay: TimeInterval = 0
         /// No connection at all.
@@ -33,8 +34,8 @@ final class FakeLibrus: URLProtocol {
         HTTP.testProtocols = []
     }
 
-    /// `path` without the API prefix and without a query: "Grades", "Timetables",
-    /// "/oauth2/access_token".
+    /// `path` without the API prefix: "Grades", "/oauth2/access_token". To answer one
+    /// child or one week only, say so: "tb Grades", "Timetables?weekStart=2026-12-21".
     static func answer(_ path: String, with answer: Answer) {
         lock.withLock { overrides[path] = answer }
     }
@@ -114,7 +115,7 @@ final class FakeLibrus: URLProtocol {
             client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
             return
         }
-        let response = HTTPURLResponse(url: request.url!, statusCode: answer.status, httpVersion: nil, headerFields: nil)!
+        let response = HTTPURLResponse(url: request.url!, statusCode: answer.status, httpVersion: nil, headerFields: answer.headers)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(answer.body.utf8))
         client?.urlProtocolDidFinishLoading(self)
@@ -126,9 +127,12 @@ final class FakeLibrus: URLProtocol {
             ? String(url.path.dropFirst(Librus.apiBase.path.count + 1))
             : url.path
         let token = request.value(forHTTPHeaderField: "Authorization")?.replacingOccurrences(of: "Bearer ", with: "") ?? "-"
+        let query = url.query.map { "?\($0)" } ?? ""
         return lock.withLock {
-            requests.append("\(token) \(path)\(url.query.map { "?\($0)" } ?? "")")
-            return overrides[path] ?? defaults[path].map { .json($0) } ?? .broken
+            requests.append("\(token) \(path)\(query)")
+            // The most specific answer wins.
+            let keys = ["\(token) \(path)\(query)", "\(token) \(path)", "\(path)\(query)", path]
+            return keys.lazy.compactMap { overrides[$0] }.first ?? defaults[path].map { .json($0) } ?? .broken
         }
     }
 }
@@ -138,14 +142,17 @@ enum FakeFamily {
     static let zosia = AccountSummary(login: "1111111u", studentName: "Zosia Nowak")
     static let stas = AccountSummary(login: "2222222u", studentName: "Staś Nowak")
 
-    static func credentials(portalExpired: Bool = false, childTokensExpired: Bool = false) -> Credentials {
+    static func credentials(
+        portalExpired: Bool = false, childTokensExpired: Bool = false, stasTokenExpired: Bool = false
+    ) -> Credentials {
         let later = Date().timeIntervalSince1970 + 9_000
         return Credentials(
             login: "rodzic@example.com", password: "haslo-testowe",
             portal: PortalTokens(accessToken: "p", refreshToken: "r", expiry: portalExpired ? 0 : later),
             accounts: [
                 .init(login: zosia.login, token: "ta", expiry: childTokensExpired ? 0 : later, studentName: zosia.studentName),
-                .init(login: stas.login, token: "tb", expiry: childTokensExpired ? 0 : later, studentName: stas.studentName),
+                .init(login: stas.login, token: "tb", expiry: childTokensExpired || stasTokenExpired ? 0 : later,
+                      studentName: stas.studentName),
             ],
             selectedLogin: zosia.login
         )

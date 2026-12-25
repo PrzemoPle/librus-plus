@@ -96,13 +96,13 @@ struct SettingsView: View {
             } header: {
                 Text("Wygląd")
             } footer: {
-                Text("Kolory przedmiotów są opcjonalne — bez nich aplikacja wygląda jak dotąd. W Zakładkach wybierzesz, które ekrany są w dolnym pasku, np. Terminarz zamiast Frekwencji.")
+                Text("Kolory przedmiotów są opcjonalne — bez nich aplikacja wygląda jak dotąd. W Zakładkach wybierzesz, które ekrany są w dolnym pasku, np. Terminarz albo Wiadomości.")
             }
 
             Section {
                 Button {
                     Haptics.tap()
-                    Task { await repo.refreshAll(week: app.timetableWeekStart) }
+                    Task { await app.refreshFamily() }
                 } label: {
                     Label("Odśwież wszystko", systemImage: "arrow.clockwise")
                 }

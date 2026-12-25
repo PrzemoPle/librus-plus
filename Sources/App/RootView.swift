@@ -33,10 +33,9 @@ struct RootView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             // Returning to the foreground (incl. from the app switcher) — refresh.
-            guard phase == .active, case .loggedIn = app.phase,
-                  let repo = app.repository else { return }
+            guard phase == .active, case .loggedIn = app.phase else { return }
             app.normalizeTimetableWeek()
-            Task { await repo.refreshAllIfStale(week: app.timetableWeekStart) }
+            Task { await app.refreshFamily(onlyStale: true) }
         }
     }
 

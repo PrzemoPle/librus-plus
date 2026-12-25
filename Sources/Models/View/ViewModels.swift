@@ -72,6 +72,9 @@ struct TimetableEntry: Identifiable, Codable, Hashable {
     let isCancelled: Bool
     let isSubstitution: Bool
     let note: String?
+    /// The planned subject, when a substitution replaced it with another one.
+    /// Missing in plans cached before 1.4.0.
+    var originalSubject: String?
 
     var roomChanged: Bool {
         guard let originalClassroom, let classroom else { return false }
