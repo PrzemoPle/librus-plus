@@ -8,27 +8,6 @@ struct DashboardView: View {
     /// A screen opened from a card when it has no tab of its own to jump to.
     @State private var pushed: MainTab?
 
-    private var todayEntries: [TimetableEntry] {
-        let key = LibrusDate.ymdString(LibrusDate.weekStart())
-        return repo.timetableWeeks[key]?
-            .first { LibrusDate.isSameDay($0.date, Date()) }?
-            .entries.filter { !$0.isCancelled } ?? []
-    }
-
-    private var currentLesson: TimetableEntry? {
-        todayEntries.first { $0.isOngoing() }
-    }
-
-    private var nextLesson: TimetableEntry? {
-        todayEntries.first { $0.isUpcoming() }
-    }
-
-    private var upcomingEntries: [TimetableEntry] {
-        let now = LibrusDate.nowMinutesOfDay
-        let relevant = todayEntries.filter { $0.isOngoing(nowMinutes: now) || $0.isUpcoming(nowMinutes: now) }
-        return Array((relevant.isEmpty ? todayEntries : relevant).prefix(4))
-    }
-
     private var recentGrades: [GradeItem] {
         repo.subjectGrades.flatMap(\.grades)
             .filter { $0.kind == .normal }
@@ -39,8 +18,8 @@ struct DashboardView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: Theme.Space.lg) {
-                if let error = repo.lastError {
-                    ErrorBanner(message: error) { Task { await refresh() } }
+                if let problem = repo.lastError ?? repo.syncWarning {
+                    ErrorBanner(message: problem) { Task { await refresh() } }
                 }
 
                 nowCard
@@ -69,17 +48,11 @@ struct DashboardView: View {
             TabRoot(tab: tab)
         }
         .refreshable { await refresh() }
-        .task {
-            await repo.refreshCoreIfStale()
-            if repo.timetableWeeks.isEmpty {
-                await repo.loadTimetable(weekStart: LibrusDate.weekStart())
-            }
-        }
+        .task { await repo.refreshAllIfStale(week: app.timetableWeekStart) }
     }
 
     private func refresh() async {
-        await repo.refreshCore()
-        await repo.loadTimetable(weekStart: LibrusDate.weekStart())
+        await repo.refreshAll(week: app.timetableWeekStart)
     }
 
     /// Jumps to the screen's own tab when it sits in the bar; pushes it here when
@@ -107,22 +80,57 @@ struct DashboardView: View {
                 // Ticks every minute so the countdown updates and the card rolls
                 // over from "Teraz" → "Następna" → "zakończone" on its own.
                 TimelineView(.everyMinute) { _ in
-                    nowLesson
+                    now
                 }
             }
         }
     }
 
-    @ViewBuilder private var nowLesson: some View {
+    @ViewBuilder private var now: some View {
+        switch repo.todayPlan {
+        case .checking:
+            headline("Sprawdzam plan…") { ProgressView() }
+        case .unavailable(let error):
+            // With no connection the banner above already says why and offers a retry.
+            let isInBanner = error == repo.lastError
+            VStack(alignment: .leading, spacing: Theme.Space.sm) {
+                headline("Nie udało się pobrać planu", detail: isInBanner ? nil : error) {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.warning)
+                }
+                if !isInBanner {
+                    Button("Spróbuj ponownie") {
+                        Task { await repo.loadTimetable(weekStart: LibrusDate.weekStart()) }
+                    }
+                    .font(.footnote.weight(.semibold))
+                }
+            }
+        case .known(let today):
+            switch today.headline {
+            case .ongoing(let lessons): ongoingHeadlines(lessons)
+            case .next(let lessons): nextHeadlines(lessons)
+            case .finished: dayOff("Lekcje na dziś zakończone")
+            case .allCancelled: dayOff("Wszystkie lekcje na dziś odwołane")
+            case .free: dayOff("Dziś nie ma lekcji")
+            }
+        }
+    }
+
+    /// More than one lesson only when the class is split into groups at that hour.
+    private func ongoingHeadlines(_ lessons: [TimetableEntry]) -> some View {
         let nowSec = LibrusDate.nowSecondsOfDay
-        if let lesson = currentLesson {
+        return ForEach(lessons) { lesson in
             lessonHeadline(
                 kicker: "Teraz · do \(lesson.end)", lesson: lesson, accent: true,
                 countdown: lesson.endMinutes.map {
                     Countdown(minutesLeft: minutesCeil($0 * 60 - nowSec), caption: "do końca")
                 }
             )
-        } else if let lesson = nextLesson {
+        }
+    }
+
+    private func nextHeadlines(_ lessons: [TimetableEntry]) -> some View {
+        let nowSec = LibrusDate.nowSecondsOfDay
+        return ForEach(lessons) { lesson in
             let startsIn = (lesson.startMinutes ?? 0) * 60 - nowSec
             lessonHeadline(
                 kicker: "Następna · \(lesson.start)", lesson: lesson, accent: false,
@@ -130,16 +138,23 @@ struct DashboardView: View {
                     ? Countdown(minutesLeft: minutesCeil(startsIn), caption: "do startu")
                     : nil
             )
-        } else {
-            HStack(spacing: Theme.Space.md) {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.title)
-                    .foregroundStyle(.tint)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(todayEntries.isEmpty ? "Dziś nie ma lekcji" : "Lekcje na dziś zakończone")
-                        .font(.headline)
-                    Text("Miłego dnia").font(.caption).foregroundStyle(.secondary)
-                }
+        }
+    }
+
+    private func dayOff(_ title: String) -> some View {
+        headline(title, detail: "Miłego dnia") {
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint)
+        }
+    }
+
+    private func headline<Icon: View>(
+        _ title: String, detail: String? = nil, @ViewBuilder icon: () -> Icon
+    ) -> some View {
+        HStack(spacing: Theme.Space.md) {
+            icon().font(.title)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.headline)
+                if let detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
             }
         }
     }
@@ -163,9 +178,12 @@ struct DashboardView: View {
                     .font(.title3.weight(.semibold))
                     .lineLimit(1)
                 HStack(spacing: Theme.Space.sm) {
+                    if let change = Self.change(in: lesson) {
+                        Text(change.label).fontWeight(.semibold).foregroundStyle(change.color)
+                    }
                     if let t = lesson.teacher { Text(t) }
                     if let r = lesson.classroom {
-                        Text(lesson.roomChanged ? "→ sala \(r)" : "sala \(r)")
+                        Text(lesson.roomChanged ? "→ \(RoomLabel.text(r))" : RoomLabel.text(r))
                             .foregroundStyle(lesson.roomChanged ? Color.warning : .secondary)
                     }
                 }
@@ -219,40 +237,76 @@ struct DashboardView: View {
             .font(.caption.weight(.semibold))
             .foregroundStyle(.tint)
         } content: {
-            if todayEntries.isEmpty {
-                Text("Brak lekcji w planie na dziś.")
-                    .font(.subheadline).foregroundStyle(.secondary)
-            } else {
+            switch repo.todayPlan {
+            case .checking: planNote("Plan jeszcze się wczytuje.")
+            case .unavailable: planNote("Planu na dziś nie udało się pobrać.")
+            case .known(let today) where today.all.isEmpty: planNote("Brak lekcji w planie na dziś.")
+            case .known:
                 // Same minute tick as the "now" card, so the list drops finished
                 // lessons and re-highlights the current one without a refresh.
                 TimelineView(.everyMinute) { _ in
-                    VStack(spacing: Theme.Space.sm) {
-                        ForEach(upcomingEntries) { entry in
-                            let ongoing = entry.isOngoing()
-                            HStack(spacing: Theme.Space.md) {
-                                Text(entry.start)
-                                    .font(.callout.monospacedDigit())
-                                    .fontWeight(ongoing ? .semibold : .regular)
-                                    .foregroundStyle(ongoing ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.secondary))
-                                    .frame(minWidth: 46, alignment: .leading)
-                                SubjectDot(subject: entry.subject)
-                                Text(entry.subject)
-                                    .font(.callout)
-                                    .fontWeight(ongoing ? .medium : .regular)
-                                    .strikethrough(entry.isCancelled)
-                                Spacer(minLength: Theme.Space.sm)
-                                if entry.roomChanged, let r = entry.classroom {
-                                    Chip(text: "→ \(r)", tint: .warning)
-                                } else if let r = entry.classroom {
-                                    Text(r).font(.caption).foregroundStyle(.tertiary)
-                                }
-                            }
-                        }
-                    }
+                    lessonList
                 }
+            }
+            if let warning = repo.timetableWarning(weekStart: LibrusDate.weekStart()) {
+                Label(warning, systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption)
+                    .foregroundStyle(Color.warning)
             }
         }
         .contentShape(Rectangle())
+    }
+
+    private func planNote(_ text: String) -> some View {
+        Text(text).font(.subheadline).foregroundStyle(.secondary)
+    }
+
+    @ViewBuilder private var lessonList: some View {
+        if case .known(let today) = repo.todayPlan {
+            VStack(spacing: Theme.Space.sm) {
+                ForEach(today.listed) { lessonRow($0) }
+            }
+        }
+    }
+
+    private func lessonRow(_ entry: TimetableEntry) -> some View {
+        let ongoing = entry.isOngoing() && !entry.isCancelled
+        return HStack(spacing: Theme.Space.md) {
+            Text(entry.start)
+                .font(.callout.monospacedDigit())
+                .fontWeight(ongoing ? .semibold : .regular)
+                .foregroundStyle(ongoing ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.secondary))
+                .frame(minWidth: 46, alignment: .leading)
+            SubjectDot(subject: entry.subject)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(entry.subject)
+                    .font(.callout)
+                    .fontWeight(ongoing ? .medium : .regular)
+                    .strikethrough(entry.isCancelled)
+                    .foregroundStyle(entry.isCancelled ? .secondary : .primary)
+                if let change = Self.change(in: entry) {
+                    Text(change.label)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(change.color)
+                }
+            }
+            Spacer(minLength: Theme.Space.sm)
+            if !entry.isCancelled, let r = entry.classroom {
+                if entry.roomChanged {
+                    Chip(text: "→ \(r)", tint: .warning)
+                } else {
+                    Text(r).font(.caption).foregroundStyle(.tertiary)
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private static func change(in entry: TimetableEntry) -> (label: String, color: Color)? {
+        if entry.isCancelled { return ("Odwołana", .negative) }
+        if entry.isMoved { return ("Przeniesiona", .info) }
+        if entry.isSubstitution { return ("Zastępstwo", .warning) }
+        return nil
     }
 
     // MARK: Recent grades
@@ -274,17 +328,11 @@ struct DashboardView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 HStack(spacing: Theme.Space.xs) {
                                     Text(grade.subjectName).font(.callout).lineLimit(1)
-                                    if repo.isGradeUnseen(grade) {
-                                        Text("NOWE")
-                                            .font(.system(size: 9, weight: .heavy))
-                                            .foregroundStyle(.white)
-                                            .padding(.horizontal, 5).padding(.vertical, 1.5)
-                                            .background(.tint, in: Capsule())
-                                    }
+                                    if repo.isGradeUnseen(grade) { NewBadge() }
                                 }
                                 HStack(spacing: Theme.Space.sm) {
                                     if !grade.categoryName.isEmpty { Text(grade.categoryName).lineLimit(1) }
-                                    if grade.weight > 0 { Text("waga \(GradeMath.format(grade.weight))") }
+                                    if grade.weight > 0 { Text("waga \(GradeMath.formatShort(grade.weight))") }
                                 }
                                 .font(.caption).foregroundStyle(.secondary)
                             }
@@ -348,17 +396,26 @@ struct DashboardView: View {
             NavigationLink {
                 AnnouncementsView()
             } label: {
-                StatTile(value: "\(repo.unreadAnnouncementCount)", label: "Ogłoszenia",
+                StatTile(value: Self.count(repo.unreadAnnouncementCount, of: repo.announcements,
+                                           ifEmpty: repo.emptyReason(for: .announcements)),
+                         label: "Ogłoszenia",
                          color: .accentColor, systemImage: "megaphone.fill")
             }
             NavigationLink {
                 MessagesView()
             } label: {
-                StatTile(value: "\(repo.unreadMessageCount)", label: "Wiadomości",
+                StatTile(value: Self.count(repo.unreadMessageCount, of: repo.messagesInbox,
+                                           ifEmpty: repo.emptyReason(for: .received)),
+                         label: "Wiadomości",
                          color: .accentColor, systemImage: "envelope.fill")
             }
         }
         .buttonStyle(.plain)
+    }
+
+    /// "0 nowych" is a claim too — a dash until the list was really fetched.
+    private static func count<Item>(_ unread: Int, of all: [Item], ifEmpty reason: EmptyReason) -> String {
+        all.isEmpty && reason != .known ? "–" : "\(unread)"
     }
 }
 

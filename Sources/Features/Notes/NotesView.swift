@@ -19,8 +19,11 @@ struct NotesView: View {
 
     var body: some View {
         List {
+            SyncProblemSection(section: .notes)
+
             if visible.isEmpty {
-                EmptyStateView(
+                EmptyListView(
+                    reason: repo.notes.isEmpty ? repo.emptyReason(for: .notes) : .known,
                     systemImage: query.isEmpty ? "exclamationmark.bubble" : "magnifyingglass",
                     title: query.isEmpty ? "Brak uwag" : "Nic nie znaleziono",
                     message: query.isEmpty ? nil : "Brak uwag pasujących do „\(query)”."

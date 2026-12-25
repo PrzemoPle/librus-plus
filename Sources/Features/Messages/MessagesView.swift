@@ -2,7 +2,6 @@ import SwiftUI
 
 struct MessagesView: View {
     @Environment(DataRepository.self) private var repo
-    @State private var didLoad = false
     @State private var showCompose = false
     @State private var folder: MessagesClient.Folder = .received
     @State private var search = ""
@@ -42,11 +41,10 @@ struct MessagesView: View {
                 }
             }
 
-            if items.isEmpty && repo.messagesError == nil {
+            if items.isEmpty {
                 if query.isEmpty {
-                    EmptyStateView(systemImage: "envelope",
-                                   title: folder == .received ? "Brak wiadomości" : "Brak wysłanych",
-                                   message: didLoad ? nil : "Wczytywanie…")
+                    EmptyListView(reason: repo.emptyReason(for: folder), systemImage: "envelope",
+                                  title: folder == .received ? "Brak wiadomości" : "Brak wysłanych")
                 } else {
                     EmptyStateView(systemImage: "magnifyingglass", title: "Nic nie znaleziono",
                                    message: "Brak wiadomości pasujących do „\(query)”.")
@@ -119,10 +117,7 @@ struct MessagesView: View {
             MessageComposeView().environment(repo)
         }
         .refreshable { await repo.loadMessages() }
-        .task {
-            didLoad = true
-            await repo.loadMessagesIfStale()
-        }
+        .task { await repo.loadMessagesIfStale() }
         .onDisappear { repo.markMessagesSeen() }
     }
 }

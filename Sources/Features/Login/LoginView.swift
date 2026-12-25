@@ -10,9 +10,34 @@ struct LoginView: View {
 
     private enum Field { case login, password }
 
+    private static let errorAnchor = "error"
+
+    /// Centred while it fits; scrolls when the keyboard, a small phone or large text
+    /// leaves too little room — the error and the button must stay reachable.
     var body: some View {
+        GeometryReader { screen in
+            ScrollViewReader { proxy in
+                ScrollView {
+                    form
+                        .padding(Theme.Space.xl)
+                        .frame(maxWidth: .infinity, minHeight: screen.size.height)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollDismissesKeyboard(.interactively)
+                .onChange(of: app.loginError) {
+                    guard app.loginError != nil else { return }
+                    withAnimation(Theme.Motion.standard) { proxy.scrollTo(Self.errorAnchor, anchor: .center) }
+                }
+            }
+        }
+        .screenBackground()
+        .onAppear { focus = .login }
+        .animation(Theme.Motion.standard, value: app.loginError)
+    }
+
+    private var form: some View {
         VStack(spacing: Theme.Space.xl) {
-            Spacer()
+            Spacer(minLength: 0)
 
             VStack(spacing: Theme.Space.md) {
                 Image(systemName: "graduationcap.fill")
@@ -71,7 +96,7 @@ struct LoginView: View {
             }
 
             if let error = app.loginError {
-                ErrorBanner(message: error)
+                ErrorBanner(message: error).id(Self.errorAnchor)
             }
 
             Button(action: attemptLogin) {
@@ -101,13 +126,9 @@ struct LoginView: View {
             .foregroundStyle(.secondary)
             .multilineTextAlignment(.center)
 
-            Spacer()
-            Spacer()
+            Spacer(minLength: 0)
+            Spacer(minLength: 0)
         }
-        .padding(Theme.Space.xl)
-        .screenBackground()
-        .onAppear { focus = .login }
-        .animation(Theme.Motion.standard, value: app.loginError)
     }
 
     private func fieldRow<Content: View>(icon: String, @ViewBuilder content: () -> Content) -> some View {

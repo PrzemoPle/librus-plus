@@ -79,13 +79,24 @@ struct Pill: View {
             .font(.footnote.weight(.bold))
             .fontDesign(.rounded)
             .monospacedDigit()
-            .foregroundStyle(prominent ? .white : color)
+            .foregroundStyle(prominent ? .onStrongFill : color)
             .padding(.horizontal, Theme.Space.sm)
             .padding(.vertical, Theme.Space.xxs + 1)
             .background(
                 prominent ? AnyShapeStyle(color) : AnyShapeStyle(color.opacity(0.14)),
                 in: Capsule()
             )
+    }
+}
+
+/// Marks a grade the user hasn't opened yet.
+struct NewBadge: View {
+    var body: some View {
+        Text("NOWE")
+            .font(.system(size: 9, weight: .heavy))
+            .foregroundStyle(Color.onStrongFill)
+            .padding(.horizontal, 5).padding(.vertical, 1.5)
+            .background(.tint, in: Capsule())
     }
 }
 
@@ -173,6 +184,49 @@ struct EmptyStateView: View {
     }
 }
 
+/// What an empty list shows. "Brak ocen" is a claim about the child, so it appears
+/// only once Librus has actually said so.
+struct EmptyListView: View {
+    let reason: EmptyReason
+    let systemImage: String
+    let title: String
+    var message: String?
+
+    var body: some View {
+        switch reason {
+        case .checking:
+            HStack(spacing: Theme.Space.md) {
+                ProgressView()
+                Text("Wczytywanie…").foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, Theme.Space.xl)
+        case .failed:
+            EmptyStateView(systemImage: "wifi.exclamationmark", title: "Nie udało się wczytać",
+                           message: "Pociągnij ekran w dół, aby spróbować ponownie.")
+        case .known:
+            EmptyStateView(systemImage: systemImage, title: title, message: message)
+        }
+    }
+}
+
+/// List section saying that what is below may be out of date. Nothing when it isn't.
+struct SyncProblemSection: View {
+    @Environment(DataRepository.self) private var repo
+    let section: SyncSection
+
+    var body: some View {
+        if let problem = repo.problem(with: section) {
+            Section {
+                ErrorBanner(message: problem) { Task { await repo.refreshCore() } }
+            }
+            .listRowInsets(EdgeInsets(top: 0, leading: Theme.Space.lg,
+                                      bottom: Theme.Space.sm, trailing: Theme.Space.lg))
+            .listRowBackground(Color.clear)
+        }
+    }
+}
+
 struct ErrorBanner: View {
     let message: String
     var retry: (() -> Void)?
@@ -183,6 +237,7 @@ struct ErrorBanner: View {
                 .foregroundStyle(Color.warning)
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
                 Text(message).font(.footnote)
+                    .fixedSize(horizontal: false, vertical: true) // never cut an error short
                 if let retry {
                     Button("Spróbuj ponownie", action: retry)
                         .font(.footnote.weight(.semibold))

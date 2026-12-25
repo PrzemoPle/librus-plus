@@ -102,10 +102,7 @@ struct SettingsView: View {
             Section {
                 Button {
                     Haptics.tap()
-                    Task {
-                        await repo.refreshCore()
-                        await repo.loadTimetable(weekStart: LibrusDate.weekStart())
-                    }
+                    Task { await repo.refreshAll(week: app.timetableWeekStart) }
                 } label: {
                     Label("Odśwież wszystko", systemImage: "arrow.clockwise")
                 }

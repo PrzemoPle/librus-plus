@@ -47,33 +47,40 @@ extension Color {
     /// Subtle fill for chips / progress tracks.
     static let appFill = Color(uiColor: .tertiarySystemFill)
 
-    static let positive = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark
-        ? UIColor(red: 0.20, green: 0.80, blue: 0.44, alpha: 1)
-        : UIColor(red: 0.09, green: 0.64, blue: 0.29, alpha: 1) })
-    static let negative = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark
-        ? UIColor(red: 0.97, green: 0.44, blue: 0.44, alpha: 1)
-        : UIColor(red: 0.86, green: 0.15, blue: 0.15, alpha: 1) })
-    static let warning = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark
-        ? UIColor(red: 0.96, green: 0.62, blue: 0.07, alpha: 1)
-        : UIColor(red: 0.85, green: 0.47, blue: 0.02, alpha: 1) })
-    static let info = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark
-        ? UIColor(red: 0.38, green: 0.65, blue: 0.98, alpha: 1)
-        : UIColor(red: 0.15, green: 0.45, blue: 0.90, alpha: 1) })
+    // Dark in the light theme, bright in the dark one, so each works both as text on
+    // a card and as a fill under `onStrongFill` (contrast ≥ 4.5; ReadabilityTests).
+    static let positive = dynamic(light: (0.05, 0.46, 0.21), dark: (0.20, 0.80, 0.44))
+    static let negative = dynamic(light: (0.76, 0.11, 0.11), dark: (0.99, 0.54, 0.54))
+    static let warning = dynamic(light: (0.64, 0.31, 0.00), dark: (0.96, 0.62, 0.07))
+    static let info = dynamic(light: (0.10, 0.37, 0.80), dark: (0.42, 0.69, 1.00))
+
+    /// Text and icons on a solid status colour or the accent.
+    static let onStrongFill = dynamic(light: (1, 1, 1), dark: (0.07, 0.07, 0.08))
+
+    fileprivate static func dynamic(
+        light: (CGFloat, CGFloat, CGFloat), dark: (CGFloat, CGFloat, CGFloat)
+    ) -> Color {
+        Color(uiColor: UIColor {
+            let c = $0.userInterfaceStyle == .dark ? dark : light
+            return UIColor(red: c.0, green: c.1, blue: c.2, alpha: 1)
+        })
+    }
 }
 
 // MARK: - Grade colour scale (1 red → 6 green)
 
+private let gradeThree = Color.dynamic(light: (0.51, 0.39, 0.00), dark: (0.92, 0.78, 0.20))
+private let gradeFour = Color.dynamic(light: (0.05, 0.45, 0.42), dark: (0.40, 0.78, 0.60))
+/// "np", "bz", a lone plus — marks without a value.
+private let gradeWithoutValue = Color.dynamic(light: (0.38, 0.38, 0.41), dark: (0.68, 0.68, 0.71))
+
 func gradeColor(for value: Double?) -> Color {
-    guard let value else { return .secondary }
+    guard let value else { return gradeWithoutValue }
     switch value {
     case ..<1.75: return .negative
     case ..<2.75: return .warning
-    case ..<3.75: return Color(uiColor: UIColor { $0.userInterfaceStyle == .dark
-        ? UIColor(red: 0.92, green: 0.78, blue: 0.20, alpha: 1)
-        : UIColor(red: 0.78, green: 0.60, blue: 0.00, alpha: 1) })
-    case ..<4.75: return Color(uiColor: UIColor { $0.userInterfaceStyle == .dark
-        ? UIColor(red: 0.40, green: 0.78, blue: 0.60, alpha: 1)
-        : UIColor(red: 0.18, green: 0.60, blue: 0.42, alpha: 1) })
+    case ..<3.75: return gradeThree
+    case ..<4.75: return gradeFour
     default: return .positive
     }
 }

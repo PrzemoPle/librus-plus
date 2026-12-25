@@ -11,17 +11,21 @@ import Foundation
 enum Cache {
     private static let protection = FileProtectionType.completeUntilFirstUserAuthentication
 
-    private static var dir: URL = {
+    private static let dir: URL = {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         let url = base.appendingPathComponent("MojLibrusCache", isDirectory: true)
+        prepare(url)
+        return url
+    }()
+
+    private static func prepare(_ url: URL) {
         try? FileManager.default.createDirectory(
             at: url, withIntermediateDirectories: true,
             attributes: [.protectionKey: protection]
         )
         // Also covers a directory left over from an older build without protection.
         try? FileManager.default.setAttributes([.protectionKey: protection], ofItemAtPath: url.path)
-        return url
-    }()
+    }
 
     private static let encoder: JSONEncoder = {
         let e = JSONEncoder()
@@ -50,8 +54,11 @@ enum Cache {
         return try? decoder.decode(type, from: data)
     }
 
+    /// Wipes every file. The empty directory comes straight back: the next person
+    /// to log in does so in the same run of the app and needs somewhere to save.
     static func clearAll() {
         try? FileManager.default.removeItem(at: dir)
+        prepare(dir)
     }
 
     /// Turns an account login into something safe to embed in a cache file name.

@@ -19,7 +19,11 @@ final class AppState {
     }
 
     private(set) var phase: Phase = .loading
-    let session = LibrusSession()
+    let session: LibrusSession
+
+    init(session: LibrusSession = LibrusSession()) {
+        self.session = session
+    }
 
     /// Repository of the child currently shown.
     private(set) var repository: DataRepository?
@@ -49,7 +53,7 @@ final class AppState {
         if await session.isLoggedIn {
             await activateSelectedAccount()
             phase = .loggedIn
-            await repository?.refreshCore()
+            await repository?.refreshAll(week: timetableWeekStart)
         } else {
             phase = .loggedOut
         }
@@ -66,15 +70,18 @@ final class AppState {
             )
             await activateSelectedAccount()
             phase = .loggedIn
-            await repository?.refreshCore()
+            await repository?.refreshAll(week: timetableWeekStart)
         } catch {
             loginError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         }
     }
 
     func logOut() async {
+        // A sync still in flight for any child must not write its data back after
+        // the wipe — close them all first.
+        for repo in repositories.values { repo.close() }
         // Every child's cache lives in the same directory — one wipe covers all.
-        repository?.clearLocal()
+        DataRepository.clearLocal()
         await session.logOut()
         repositories = [:]
         repository = nil
@@ -88,16 +95,18 @@ final class AppState {
     func switchAccount(to login: String, direction: ChildSwitchDirection = .menu) async {
         guard login != repository?.account.login, !isSwitchingAccount else { return }
         isSwitchingAccount = true
-        defer { isSwitchingAccount = false }
         lastSwitch = direction
         do {
             try await session.select(accountLogin: login)
+            await activateSelectedAccount()
+            isSwitchingAccount = false
         } catch {
+            isSwitchingAccount = false
             repository?.lastError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             return
         }
-        await activateSelectedAccount()
-        await repository?.refreshCoreIfStale()
+        // The switch itself is done — don't hold the switcher until Librus answers.
+        await repository?.refreshAllIfStale(week: timetableWeekStart)
     }
 
     /// Next (or previous) child in portal order, wrapping around. No-op with one child.
@@ -129,12 +138,15 @@ final class AppState {
     /// Keeps the cached data so the user isn't staring at a blank screen after re-login.
     func handleSessionExpired() async {
         guard phase == .loggedIn else { return }
-        await session.logOut()
+        // Grades, timetable and messages load side by side and may all report the
+        // same dead session — leave `.loggedIn` before the first suspension.
+        phase = .loggedOut
+        loginError = "Sesja Librusa wygasła lub zmieniło się hasło — zaloguj się ponownie."
+        for repo in repositories.values { repo.close() }
         repositories = [:]
         repository = nil
         accounts = []
-        phase = .loggedOut
-        loginError = "Sesja Librusa wygasła lub zmieniło się hasło — zaloguj się ponownie."
+        await session.logOut()
     }
 
     private func activateSelectedAccount() async {

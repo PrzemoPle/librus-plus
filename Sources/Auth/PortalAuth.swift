@@ -41,11 +41,10 @@ actor PortalAuth {
         // Ephemeral sessions get their own isolated in-memory cookie jar — using
         // that (rather than a hand-made HTTPCookieStorage) is what actually persists
         // the Laravel session cookie across the redirect chain.
-        let config = URLSessionConfiguration.ephemeral
+        let config = HTTP.sessionConfiguration()
         config.httpCookieAcceptPolicy = .always
         config.httpShouldSetCookies = true
         config.httpShouldUsePipelining = false
-        config.timeoutIntervalForRequest = 30
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
         return URLSession(configuration: config, delegate: RedirectBlocker(), delegateQueue: nil)
     }
@@ -102,6 +101,10 @@ actor PortalAuth {
 
     func freshSynergiaToken(login: String, portalToken: String) async throws -> String {
         let data = try await portalGET(Librus.synergiaAccountFreshURL(login: login), bearer: portalToken)
+        // A maintenance page served with status 200 says nothing about the token.
+        guard (try? JSONSerialization.jsonObject(with: data)) != nil else {
+            throw APIError.decoding("portal nie zwrócił danych konta")
+        }
         guard let account = try? JSONDecoder().decode(SynergiaAccount.self, from: data),
               !account.accessToken.isEmpty else {
             throw APIError.tokenExpired
@@ -204,6 +207,7 @@ actor PortalAuth {
 
         let (data, response) = try await dataOrThrow(request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        try APIError.throwIfOutage(status: status)
         guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw APIError.server(code: status, body: String(data: data, encoding: .utf8))
         }
@@ -233,6 +237,7 @@ actor PortalAuth {
 
         let (data, response) = try await dataOrThrow(request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        try APIError.throwIfOutage(status: status)
         if status == 401 { throw APIError.tokenExpired }
         if status != 200 {
             if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {

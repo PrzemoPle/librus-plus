@@ -38,11 +38,7 @@ struct GradesView: View {
 
     var body: some View {
         List {
-            if let error = repo.lastError {
-                Section { ErrorBanner(message: error) { Task { await repo.refreshCore() } } }
-                    .listRowInsets(EdgeInsets(top: 0, leading: Theme.Space.lg, bottom: Theme.Space.sm, trailing: Theme.Space.lg))
-                    .listRowBackground(Color.clear)
-            }
+            SyncProblemSection(section: .grades)
 
             Section {
                 SemesterPicker(selection: $filter)
@@ -65,7 +61,8 @@ struct GradesView: View {
 
             if visibleSubjects.isEmpty {
                 Section {
-                    EmptyStateView(
+                    EmptyListView(
+                        reason: repo.subjectGrades.isEmpty ? repo.emptyReason(for: .grades) : .known,
                         systemImage: query.isEmpty ? "checkmark.seal" : "magnifyingglass",
                         title: query.isEmpty ? "Brak ocen" : "Nic nie znaleziono",
                         message: query.isEmpty
@@ -150,16 +147,10 @@ struct GradeRow: View {
                     Text(grade.categoryName.isEmpty ? Self.label(for: grade.kind) : grade.categoryName)
                         .font(.callout)
                         .lineLimit(1)
-                    if isNew {
-                        Text("NOWE")
-                            .font(.system(size: 9, weight: .heavy))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 5).padding(.vertical, 1.5)
-                            .background(.tint, in: Capsule())
-                    }
+                    if isNew { NewBadge() }
                 }
                 HStack(spacing: Theme.Space.sm) {
-                    if grade.weight > 0 { Text("waga \(GradeMath.format(grade.weight))") }
+                    if grade.weight > 0 { Text("waga \(GradeMath.formatShort(grade.weight))") }
                     if let date = grade.date { Text(date.dayMonthShort) }
                 }
                 .font(.caption)
@@ -177,7 +168,7 @@ struct GradeRow: View {
         var parts = ["Ocena \(grade.raw)"]
         let name = grade.categoryName.isEmpty ? Self.label(for: grade.kind) : grade.categoryName
         parts.append(name)
-        if grade.weight > 0 { parts.append("waga \(GradeMath.format(grade.weight))") }
+        if grade.weight > 0 { parts.append("waga \(GradeMath.formatShort(grade.weight))") }
         if let date = grade.date { parts.append(date.dayMonthYear) }
         if isNew { parts.append("nowa") }
         return parts.joined(separator: ", ")
@@ -207,7 +198,7 @@ struct GradeDetailView: View {
                         .scaleEffect(1.15)
                 }
                 if let value = grade.value { KeyValueRow(key: "Wartość", value: GradeMath.format(value)) }
-                if grade.weight > 0 { KeyValueRow(key: "Waga", value: GradeMath.format(grade.weight)) }
+                if grade.weight > 0 { KeyValueRow(key: "Waga", value: GradeMath.formatShort(grade.weight)) }
                 KeyValueRow(key: "Liczona do średniej", value: grade.countsToAverage ? "Tak" : "Nie")
                 KeyValueRow(key: "Rodzaj", value: GradeRow.label(for: grade.kind))
             }

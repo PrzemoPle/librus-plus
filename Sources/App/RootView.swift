@@ -36,7 +36,7 @@ struct RootView: View {
             guard phase == .active, case .loggedIn = app.phase,
                   let repo = app.repository else { return }
             app.normalizeTimetableWeek()
-            Task { await repo.foregroundRefresh() }
+            Task { await repo.refreshAllIfStale(week: app.timetableWeekStart) }
         }
     }
 

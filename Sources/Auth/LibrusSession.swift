@@ -28,19 +28,21 @@ actor LibrusSession {
     private(set) var credentials: Credentials?
     private var portalRefreshTask: Task<PortalTokens, Error>?
     private var accountRefreshTasks: [String: Task<String, Error>] = [:]
+    private var silentLoginTask: Task<PortalTokens, Error>?
+    /// Set after a refused silent re-login; see `logInAgain`.
+    private var silentLoginPause: (until: Date, error: Error)?
 
     private let portalAuth = PortalAuth()
     private let urlSession: URLSession
 
     private static let synergiaTokenLifetime: TimeInterval = 6 * 3600
+    private static let silentLoginRest: TimeInterval = 10 * 60
 
-    init() {
-        let config = URLSessionConfiguration.ephemeral
+    init(credentials: Credentials? = Credentials.load()) {
+        let config = HTTP.sessionConfiguration()
         config.httpAdditionalHeaders = ["User-Agent": Librus.userAgent]
-        config.waitsForConnectivity = true
-        config.timeoutIntervalForRequest = 30
         self.urlSession = URLSession(configuration: config)
-        self.credentials = Credentials.load()
+        self.credentials = credentials
         // Re-persist once so an install upgraded from an older build immediately
         // picks up the current keychain accessibility (…ThisDeviceOnly) instead of
         // waiting for the next token refresh. Idempotent, sync, cheap.
@@ -105,6 +107,7 @@ actor LibrusSession {
         )
         creds.save()
         credentials = creds
+        silentLoginPause = nil
     }
 
     /// Accounts the portal reports as linked and usable. `state` is nil, empty or
@@ -129,6 +132,8 @@ actor LibrusSession {
         credentials = nil
         portalRefreshTask = nil
         accountRefreshTasks = [:]
+        silentLoginTask = nil
+        silentLoginPause = nil
         Credentials.clear()
     }
 
@@ -191,9 +196,9 @@ actor LibrusSession {
         do {
             token = try await portalAuth.freshSynergiaToken(
                 login: login, portalToken: portalTokens.accessToken)
-        } catch {
+        } catch where APIError.warrantsFullLogin(error) {
             // Portal token might have just died — one full re-login attempt.
-            let portal = try await portalAuth.logIn(login: creds.login, password: creds.password)
+            let portal = try await logInAgain(creds)
             try updateCredentials { $0.portal = portal }
             token = try await portalAuth.freshSynergiaToken(login: login, portalToken: portal.accessToken)
         }
@@ -221,8 +226,11 @@ actor LibrusSession {
         let auth = portalAuth
         let task = Task<PortalTokens, Error> {
             let portal: PortalTokens
-            do { portal = try await auth.refresh(refreshToken: creds.portal.refreshToken) }
-            catch { portal = try await auth.logIn(login: creds.login, password: creds.password) }
+            do {
+                portal = try await auth.refresh(refreshToken: creds.portal.refreshToken)
+            } catch where APIError.warrantsFullLogin(error) {
+                portal = try await self.logInAgain(creds)
+            }
             // `Task {}` inherits this actor's isolation, so the store is a plain call.
             try self.storePortalTokens(portal)
             return portal
@@ -230,6 +238,29 @@ actor LibrusSession {
         portalRefreshTask = task
         defer { portalRefreshTask = nil }
         return try await task.value
+    }
+
+    /// The only place that re-sends the stored password. When the portal turns it
+    /// down (a captcha, a half-working login page), every request that follows would
+    /// try again within seconds — so it rests, repeating the same error meanwhile.
+    private func logInAgain(_ creds: Credentials) async throws -> PortalTokens {
+        if let pause = silentLoginPause, Date() < pause.until { throw pause.error }
+        if let running = silentLoginTask { return try await running.value }
+        let auth = portalAuth
+        let task = Task<PortalTokens, Error> {
+            try await auth.logIn(login: creds.login, password: creds.password)
+        }
+        silentLoginTask = task
+        defer { silentLoginTask = nil }
+        do {
+            return try await task.value
+        } catch {
+            switch error as? APIError {
+            case .network?, .maintenance?: break // the password was never judged
+            default: silentLoginPause = (Date().addingTimeInterval(Self.silentLoginRest), error)
+            }
+            throw error
+        }
     }
 
     private func storePortalTokens(_ portal: PortalTokens) throws {

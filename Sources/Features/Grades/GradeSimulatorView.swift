@@ -29,7 +29,7 @@ struct GradeSimulatorView: View {
                         HStack {
                             Text("Zmiana").foregroundStyle(.secondary)
                             Spacer()
-                            Text(String(format: "%+.2f", delta))
+                            Text(GradeMath.formatDelta(delta))
                                 .font(.subheadline.weight(.semibold))
                                 .fontDesign(.rounded)
                                 .foregroundStyle(delta >= 0 ? Color.positive : Color.negative)
@@ -42,7 +42,7 @@ struct GradeSimulatorView: View {
                         HStack {
                             Text("Ocena")
                             Spacer()
-                            Text(String(format: "%.2f", newValue))
+                            Text(GradeMath.format(newValue))
                                 .fontDesign(.rounded)
                                 .foregroundStyle(.secondary)
                         }
@@ -51,7 +51,7 @@ struct GradeSimulatorView: View {
                         HStack {
                             Text("Waga")
                             Spacer()
-                            Text(String(format: "%.0f", newWeight))
+                            Text(GradeMath.formatShort(newWeight))
                                 .fontDesign(.rounded)
                                 .foregroundStyle(.secondary)
                         }
@@ -68,8 +68,8 @@ struct GradeSimulatorView: View {
                     Section("Hipotetyczne oceny") {
                         ForEach(hypotheticals) { h in
                             HStack(spacing: Theme.Space.md) {
-                                Pill(text: String(format: "%.2f", h.value), color: gradeColor(for: h.value))
-                                Text("waga \(String(format: "%.0f", h.weight))")
+                                Pill(text: GradeMath.format(h.value), color: gradeColor(for: h.value))
+                                Text("waga \(GradeMath.formatShort(h.weight))")
                                     .font(.caption).foregroundStyle(.secondary)
                                 Spacer()
                             }
@@ -86,9 +86,9 @@ struct GradeSimulatorView: View {
                     ForEach([Double(5), 4.5, 4, 3.5, 3], id: \.self) { target in
                         if let needed = GradeMath.neededGrade(real: realGrades, weight: newWeight, target: target) {
                             HStack {
-                                Text("Na średnią \(String(format: "%.1f", target))")
+                                Text("Na średnią \(GradeMath.formatShort(target))")
                                 Spacer()
-                                Pill(text: String(format: "%.2f", needed),
+                                Pill(text: GradeMath.format(needed),
                                      color: gradeColor(for: needed), prominent: false)
                             }
                         }
@@ -96,7 +96,7 @@ struct GradeSimulatorView: View {
                 } header: {
                     Text("Ile potrzebuję?").textCase(nil)
                 } footer: {
-                    Text("Przy jednej ocenie o wadze \(String(format: "%.0f", newWeight)).")
+                    Text("Przy jednej ocenie o wadze \(GradeMath.formatShort(newWeight)).")
                 }
             }
             .listStyle(.insetGrouped)

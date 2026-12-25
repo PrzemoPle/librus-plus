@@ -19,8 +19,11 @@ struct AnnouncementsView: View {
 
     var body: some View {
         List {
+            SyncProblemSection(section: .announcements)
+
             if visible.isEmpty {
-                EmptyStateView(
+                EmptyListView(
+                    reason: repo.announcements.isEmpty ? repo.emptyReason(for: .announcements) : .known,
                     systemImage: query.isEmpty ? "megaphone" : "magnifyingglass",
                     title: query.isEmpty ? "Brak ogłoszeń" : "Nic nie znaleziono",
                     message: query.isEmpty ? nil : "Brak ogłoszeń pasujących do „\(query)”."

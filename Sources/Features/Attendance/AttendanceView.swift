@@ -17,7 +17,8 @@ struct AttendanceView: View {
     }
 
     private struct SubjectAttendance: Identifiable {
-        let id = UUID()
+        /// Stable across redraws — a random id made the rows reshuffle on every one.
+        var id: String { subject }
         let subject: String
         let absent: Int
         let excused: Int
@@ -35,12 +36,22 @@ struct AttendanceView: View {
             guard absent + excused + belated > 0 else { continue }
             rows.append(SubjectAttendance(subject: name, absent: absent, excused: excused, belated: belated))
         }
-        return rows.sorted { ($0.absent + $0.belated) > ($1.absent + $1.belated) }
+        // The name breaks ties: a dictionary hands the groups over in random order.
+        return rows.sorted {
+            let (a, b) = ($0.absent + $0.belated, $1.absent + $1.belated)
+            return a == b
+                ? $0.subject.localizedCaseInsensitiveCompare($1.subject) == .orderedAscending
+                : a > b
+        }
     }
 
     var body: some View {
         ScrollView {
             VStack(spacing: Theme.Space.lg) {
+                if let problem = repo.problem(with: .attendance) {
+                    ErrorBanner(message: problem) { Task { await repo.refreshCore() } }
+                }
+
                 SemesterPicker(selection: $filter)
 
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: Theme.Space.md) {
@@ -78,8 +89,10 @@ struct AttendanceView: View {
                 }
 
                 if items.isEmpty {
-                    EmptyStateView(systemImage: "person.crop.circle.badge.checkmark",
-                                   title: "Brak wpisów frekwencji")
+                    EmptyListView(
+                        reason: repo.attendanceItems.isEmpty ? repo.emptyReason(for: .attendance) : .known,
+                        systemImage: "person.crop.circle.badge.checkmark",
+                        title: "Brak wpisów frekwencji")
                         .padding(.top, Theme.Space.xl)
                 } else {
                     SectionCard("Wpisy", systemImage: "clock.arrow.circlepath") {

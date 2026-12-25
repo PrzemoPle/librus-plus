@@ -53,10 +53,14 @@ struct EventsView: View {
     var body: some View {
         ScrollViewReader { proxy in
             List {
+                SyncProblemSection(section: .events)
+
                 if visible.isEmpty {
-                    EmptyStateView(systemImage: query.isEmpty ? "calendar.badge.clock" : "magnifyingglass",
-                                   title: query.isEmpty ? "Brak wpisów w terminarzu" : "Nic nie znaleziono",
-                                   message: emptyMessage)
+                    EmptyListView(
+                        reason: repo.events.isEmpty ? repo.emptyReason(for: .events) : .known,
+                        systemImage: query.isEmpty ? "calendar.badge.clock" : "magnifyingglass",
+                        title: query.isEmpty ? "Brak wpisów w terminarzu" : "Nic nie znaleziono",
+                        message: emptyMessage)
                 }
 
                 ForEach(grouped, id: \.key) { group in

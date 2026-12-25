@@ -23,10 +23,9 @@ actor MessagesClient {
     init(session: LibrusSession, account: String? = nil) {
         self.session = session
         self.account = account
-        let config = URLSessionConfiguration.ephemeral
+        let config = HTTP.sessionConfiguration()
         config.httpCookieAcceptPolicy = .always
         config.httpShouldSetCookies = true
-        config.timeoutIntervalForRequest = 30
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
         config.httpAdditionalHeaders = ["User-Agent": Librus.browserUserAgent]
         self.http = URLSession(configuration: config)

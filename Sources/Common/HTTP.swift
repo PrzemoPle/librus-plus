@@ -1,6 +1,23 @@
 import Foundation
 
 enum HTTP {
+    #if DEBUG
+    /// Test seam: `URLProtocol` classes that answer instead of the network.
+    static var testProtocols: [AnyClass] = []
+    #endif
+
+    /// Base for every session. The system default lets one request drag on for up to
+    /// seven days; a parent checking the first lesson needs an answer or an error.
+    static func sessionConfiguration() -> URLSessionConfiguration {
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 30
+        config.timeoutIntervalForResource = 60
+        #if DEBUG
+        if !testProtocols.isEmpty { config.protocolClasses = testProtocols }
+        #endif
+        return config
+    }
+
     /// `application/x-www-form-urlencoded` body. Space → `+`, everything else
     /// outside the unreserved set percent-encoded.
     static func formBody(_ params: [String: String]) -> Data {

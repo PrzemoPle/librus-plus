@@ -48,6 +48,37 @@ enum APIError: LocalizedError, Equatable {
         }
     }
 
+    /// True when the failure says nothing about the data itself: no connection, an
+    /// outage, an answer we can't read. False when Librus gave a real answer such as
+    /// "this module is off at your school" — a normal state, nothing to warn about.
+    static func leavesDataUnknown(_ error: Error) -> Bool {
+        guard let api = error as? APIError else { return true }
+        switch api {
+        case .accessDenied, .notFound, .librus: return false
+        case .server(let code, _): return code == 401 || code == 429 || code >= 500
+        default: return true
+        }
+    }
+
+    /// True when signing in again with the stored password can help: the portal
+    /// refused the tokens. After a network error or an outage it can't — it would
+    /// only send the password over and over and ask for a captcha.
+    static func warrantsFullLogin(_ error: Error) -> Bool {
+        guard let api = error as? APIError else { return false }
+        switch api {
+        case .tokenExpired, .librus: return true
+        case .server(let code, _): return code == 400 || code == 401
+        default: return false
+        }
+    }
+
+    /// Throws for a server that is down or asks to slow down — an answer that must
+    /// not be read as "your token is no longer valid".
+    static func throwIfOutage(status: Int) throws {
+        if status == 503 { throw APIError.maintenance }
+        if status == 429 || status >= 500 { throw APIError.server(code: status, body: nil) }
+    }
+
     /// Maps the `error` string in a failed `OAuth/Token` response.
     static func fromTokenError(_ error: String) -> APIError {
         switch error {

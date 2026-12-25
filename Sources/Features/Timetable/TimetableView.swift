@@ -7,7 +7,6 @@ struct TimetableView: View {
 
     /// Kept in `AppState` so the same week stays on screen when switching children.
     private var weekStart: Date { app.timetableWeekStart }
-    @State private var isLoading = false
     @State private var jumpTick = 0
     @State private var selection: LessonSelection?
 
@@ -33,14 +32,14 @@ struct TimetableView: View {
             Divider().opacity(0.5)
 
             if days.isEmpty {
-                if isLoading {
-                    ProgressView().frame(maxHeight: .infinity)
-                } else if let error = repo.timetableError {
+                if let error = repo.timetableErrors[weekKey], !repo.loadingWeeks.contains(weekKey) {
                     VStack {
                         ErrorBanner(message: error) { Task { await load() } }
                             .padding(Theme.Space.lg)
                         Spacer()
                     }
+                } else if repo.timetableWeeks[weekKey] == nil {
+                    ProgressView().frame(maxHeight: .infinity)
                 } else {
                     EmptyStateView(systemImage: "calendar", title: "Brak planu",
                                    message: "Dla tego tygodnia nie ma danych.")
@@ -50,6 +49,9 @@ struct TimetableView: View {
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(spacing: Theme.Space.lg) {
+                            if let warning = repo.timetableWarning(weekStart: weekStart) {
+                                ErrorBanner(message: warning) { Task { await load() } }
+                            }
                             ForEach(days) { day in
                                 dayCard(day).id(day.date)
                             }
@@ -79,7 +81,7 @@ struct TimetableView: View {
                 }
             }
         }
-        .task(id: weekKey) { await loadIfNeeded() }
+        .task(id: weekKey) { await repo.loadTimetableIfStale(weekStart: weekStart) }
         .refreshable { await load() }
         .onDisappear { repo.markTimetableChangesSeen() }
         .sheet(item: $selection) { picked in
@@ -152,7 +154,7 @@ struct TimetableView: View {
                     if isToday {
                         Text("dziś")
                             .font(.caption2.weight(.bold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Color.onStrongFill)
                             .padding(.horizontal, Theme.Space.sm).padding(.vertical, 2)
                             .background(.tint, in: Capsule())
                     }
@@ -187,13 +189,7 @@ struct TimetableView: View {
         withAnimation(Theme.Motion.standard) { app.timetableWeekStart = LibrusDate.addDays(d, to: weekStart) }
     }
 
-    private func loadIfNeeded() async {
-        if repo.timetableWeeks[weekKey] == nil { await load() }
-    }
-
     private func load() async {
-        isLoading = true
-        defer { isLoading = false }
         await repo.loadTimetable(weekStart: weekStart)
     }
 }
@@ -256,14 +252,14 @@ struct LessonRow: View {
         if entry.roomChanged, let room = entry.classroom {
             HStack(spacing: 2) {
                 if let org = entry.originalClassroom {
-                    Text("sala \(org)").strikethrough()
+                    Text(RoomLabel.text(org)).strikethrough()
                 }
                 Text("→ \(room)")
             }
             .foregroundStyle(Color.warning)
             .fontWeight(.semibold)
         } else if let room = entry.classroom {
-            Text("sala \(room)")
+            Text(RoomLabel.text(room))
         }
     }
 

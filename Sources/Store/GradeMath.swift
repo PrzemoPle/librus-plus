@@ -44,9 +44,23 @@ enum GradeMath {
         return values.reduce(0, +) / Double(values.count)
     }
 
+    private static let polish = Locale(identifier: "pl_PL")
+
+    /// Averages and grade values: "3,57". The gradebook is Polish, so the decimal
+    /// comma does not depend on the phone's region.
     static func format(_ value: Double?) -> String {
         guard let value else { return "—" }
-        return String(format: "%.2f", value)
+        return String(format: "%.2f", locale: polish, value)
+    }
+
+    /// Difference between two averages, always signed: "+0,25", "-0,10".
+    static func formatDelta(_ value: Double) -> String {
+        String(format: "%+.2f", locale: polish, value)
+    }
+
+    /// Weights and round targets — only the decimals that carry something: "5", "2,5".
+    static func formatShort(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(0...2)).grouping(.never).locale(polish))
     }
 
     struct HypotheticalGrade: Identifiable, Hashable {

@@ -1,11 +1,30 @@
 import Foundation
 
+/// Outcome of a request that must not stop the rest of a sync.
+enum Fetched<Value> {
+    case value(Value)
+    /// Librus answered, just not with this data (module off, no access).
+    case unavailable
+    /// No usable answer — what is on the phone may be out of date.
+    case failed
+
+    var value: Value? {
+        if case .value(let value) = self { return value }
+        return nil
+    }
+
+    var hasFailed: Bool {
+        if case .failed = self { return true }
+        return false
+    }
+}
+
 /// Typed wrappers over `LibrusSession.authorizedData` — one method per endpoint,
 /// each returning decoded raw models. No joining happens here.
 ///
-/// Only `me()` throws (a missing student is fatal). Every other call returns an
-/// optional: `nil` means "the request failed" (keep whatever we cached), while an
-/// empty array means "Librus genuinely has nothing here".
+/// `me()` and `timetable()` throw. Every other call reports a `Fetched`: an empty
+/// `.value` means "Librus genuinely has nothing here", anything else means "keep
+/// whatever we cached".
 struct LibrusAPI {
     let session: LibrusSession
     /// Synergia login of the child this instance queries; nil = the selected one.
@@ -27,78 +46,83 @@ struct LibrusAPI {
         }
     }
 
-    private func soft<T: Decodable>(_ path: String, as type: T.Type) async -> T? {
-        do { return try await get(path, as: type) }
-        catch { return nil }
+    private func fetch<T: Decodable, Value>(
+        _ path: String, as type: T.Type, _ pick: (T) -> Value?
+    ) async -> Fetched<Value> {
+        do {
+            guard let value = pick(try await get(path, as: type)) else { return .unavailable }
+            return .value(value)
+        } catch {
+            return APIError.leavesDataUnknown(error) ? .failed : .unavailable
+        }
     }
 
     func me() async throws -> RawMe {
         try await get(Librus.Path.me, as: RawMeResponse.self).me
     }
 
-    func subjects() async -> [RawSubject]? {
-        await soft(Librus.Path.subjects, as: RawSubjectsResponse.self)?.subjects
+    func subjects() async -> Fetched<[RawSubject]> {
+        await fetch(Librus.Path.subjects, as: RawSubjectsResponse.self) { $0.subjects }
     }
 
-    func users() async -> [RawUser]? {
-        await soft(Librus.Path.users, as: RawUsersResponse.self)?.users
+    func users() async -> Fetched<[RawUser]> {
+        await fetch(Librus.Path.users, as: RawUsersResponse.self) { $0.users }
     }
 
-    func classrooms() async -> [RawClassroom]? {
-        await soft(Librus.Path.classrooms, as: RawClassroomsResponse.self)?.classrooms
+    func classrooms() async -> Fetched<[RawClassroom]> {
+        await fetch(Librus.Path.classrooms, as: RawClassroomsResponse.self) { $0.classrooms }
     }
 
-    func grades() async -> [RawGrade]? {
-        await soft(Librus.Path.grades, as: RawGradesResponse.self)?.grades
+    func grades() async -> Fetched<[RawGrade]> {
+        await fetch(Librus.Path.grades, as: RawGradesResponse.self) { $0.grades }
     }
 
-    func gradeCategories() async -> [RawGradeCategory]? {
-        await soft(Librus.Path.gradeCategories, as: RawGradeCategoriesResponse.self)?.categories
+    func gradeCategories() async -> Fetched<[RawGradeCategory]> {
+        await fetch(Librus.Path.gradeCategories, as: RawGradeCategoriesResponse.self) { $0.categories }
     }
 
-    func gradeComments() async -> [RawGradeComment]? {
-        await soft(Librus.Path.gradeComments, as: RawGradeCommentsResponse.self)?.comments
+    func gradeComments() async -> Fetched<[RawGradeComment]> {
+        await fetch(Librus.Path.gradeComments, as: RawGradeCommentsResponse.self) { $0.comments }
     }
 
-    func lessons() async -> [RawLessonDef]? {
-        await soft(Librus.Path.lessons, as: RawLessonsResponse.self)?.lessons
+    func lessons() async -> Fetched<[RawLessonDef]> {
+        await fetch(Librus.Path.lessons, as: RawLessonsResponse.self) { $0.lessons }
     }
 
-    func attendances() async -> [RawAttendance]? {
-        await soft(Librus.Path.attendances, as: RawAttendancesResponse.self)?.attendances
+    func attendances() async -> Fetched<[RawAttendance]> {
+        await fetch(Librus.Path.attendances, as: RawAttendancesResponse.self) { $0.attendances }
     }
 
-    func attendanceTypes() async -> [RawAttendanceType]? {
-        await soft(Librus.Path.attendanceTypes, as: RawAttendanceTypesResponse.self)?.types
+    func attendanceTypes() async -> Fetched<[RawAttendanceType]> {
+        await fetch(Librus.Path.attendanceTypes, as: RawAttendanceTypesResponse.self) { $0.types }
     }
 
-    func announcements() async -> [RawAnnouncement]? {
-        await soft(Librus.Path.schoolNotices, as: RawAnnouncementsResponse.self)?.announcements
+    func announcements() async -> Fetched<[RawAnnouncement]> {
+        await fetch(Librus.Path.schoolNotices, as: RawAnnouncementsResponse.self) { $0.announcements }
     }
 
-    func school() async -> RawSchool? {
-        await soft(Librus.Path.schools, as: RawSchoolResponse.self)?.school
+    func school() async -> Fetched<RawSchool> {
+        await fetch(Librus.Path.schools, as: RawSchoolResponse.self) { $0.school }
     }
 
-    /// nil = keep the previous value (request failed or no class data).
-    func classes() async -> RawStudentClass? {
-        await soft(Librus.Path.classes, as: RawClassesResponse.self)?.studentClass
+    func classes() async -> Fetched<RawStudentClass> {
+        await fetch(Librus.Path.classes, as: RawClassesResponse.self) { $0.studentClass }
     }
 
-    func notes() async -> [RawNote]? {
-        await soft(Librus.Path.notes, as: RawNotesResponse.self)?.notes
+    func notes() async -> Fetched<[RawNote]> {
+        await fetch(Librus.Path.notes, as: RawNotesResponse.self) { $0.notes }
     }
 
-    func noteCategories() async -> [RawNoteCategory]? {
-        await soft(Librus.Path.noteCategories, as: RawNoteCategoriesResponse.self)?.categories
+    func noteCategories() async -> Fetched<[RawNoteCategory]> {
+        await fetch(Librus.Path.noteCategories, as: RawNoteCategoriesResponse.self) { $0.categories }
     }
 
-    func events() async -> [RawEvent]? {
-        await soft(Librus.Path.events, as: RawEventsResponse.self)?.events
+    func events() async -> Fetched<[RawEvent]> {
+        await fetch(Librus.Path.events, as: RawEventsResponse.self) { $0.events }
     }
 
-    func eventCategories() async -> [RawEventCategory]? {
-        await soft(Librus.Path.eventCategories, as: RawEventCategoriesResponse.self)?.categories
+    func eventCategories() async -> Fetched<[RawEventCategory]> {
+        await fetch(Librus.Path.eventCategories, as: RawEventCategoriesResponse.self) { $0.categories }
     }
 
     func timetable(weekStart: Date) async throws -> [String: [[RawLesson]]] {

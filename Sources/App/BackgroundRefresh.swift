@@ -93,22 +93,19 @@ enum BackgroundRefresh {
 
     // MARK: - Grades
 
-    /// Fetch grades, notify about any not yet seen, then mark them seen.
+    /// Fetch grades and notify about the ones neither opened nor announced yet. The
+    /// "NOWE" badge stays: it goes away when the user looks at the grades.
     static func runGradeCheck(session: LibrusSession, account: AccountSummary, label: String?) async {
         let seen = SeenStores(account: account.login)
         guard UserDefaults.standard.bool(forKey: Keys.grades), seen.grades.hasBaseline else { return }
         let api = LibrusAPI(session: session, account: account.login)
 
-        guard let rawGrades = await api.grades() else { return }
-
-        var subjectByID: [Int: RawSubject] = [:]
-        if let subjects = await api.subjects() {
-            subjectByID = Dictionary(subjects.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        }
-
-        let allIDs = Set(rawGrades.map(\.id))
-        let newIDs = seen.grades.newOnes(in: allIDs)
+        guard let rawGrades = await api.grades().value else { return }
+        let newIDs = seen.gradesToNotify(in: Set(rawGrades.map(\.id)))
         guard !newIDs.isEmpty else { return }
+
+        var subjects = Lookups.load(account: account.login)?.subjects ?? LookupTable()
+        subjects.update(from: await api.subjects()) { ($0.id, $0.name) }
 
         let newGrades: [GradeItem] = rawGrades
             .filter { newIDs.contains($0.id) }
@@ -117,53 +114,45 @@ enum BackgroundRefresh {
                     id: g.id, raw: g.grade, value: GradeMath.numericValue(of: g.grade),
                     weight: 0, semester: g.semester, kind: .normal, categoryName: "",
                     teacherName: "", subjectId: g.subject?.id ?? -1,
-                    subjectName: g.subject.flatMap { subjectByID[$0.id]?.name } ?? "przedmiot",
+                    subjectName: subjects[g.subject?.id] ?? "przedmiot",
                     date: nil, comment: nil
                 )
             }
 
         await NotificationManager.notifyNewGrades(newGrades, student: label)
-        seen.grades.merge(newIDs)
+        // Logged out meanwhile? Then the stores are gone and must stay gone.
+        guard seen.grades.hasBaseline else { return }
+        seen.notifiedGrades.merge(newIDs)
     }
 
     // MARK: - Timetable changes
 
-    /// Scan this + next week for cancellations / substitutions, notify new ones.
+    /// Scan this + next week for cancellations, substitutions and room changes,
+    /// notify new ones.
     static func runTimetableCheck(session: LibrusSession, account: AccountSummary, label: String?) async {
         let seen = SeenStores(account: account.login)
         guard UserDefaults.standard.bool(forKey: Keys.timetable),
               seen.timetableChanges.hasBaseline else { return }
         let api = LibrusAPI(session: session, account: account.login)
 
-        let today = LibrusDate.today
-        var signatures: Set<String> = []
-        var labelBySignature: [String: String] = [:]
+        var rooms = Lookups.load(account: account.login)?.classrooms ?? LookupTable()
+        if rooms.values.isEmpty {
+            rooms.update(from: await api.classrooms()) { ($0.id, $0.displayName) }
+        }
 
+        var days: [TimetableDay] = []
         for offset in [0, 7] {
             let weekStart = LibrusDate.addDays(offset, to: LibrusDate.weekStart())
             guard let raw = try? await api.timetable(weekStart: weekStart) else { continue }
-            for (dateStr, slots) in raw {
-                guard let date = LibrusDate.fromYMD(dateStr), date >= today else { continue }
-                for lesson in slots.flatMap({ $0 }) {
-                    guard let no = lesson.lessonNo else { continue }
-                    let kind: String
-                    if lesson.isCancelled { kind = "C" }
-                    else if lesson.isSubstitution { kind = "S" }
-                    else { continue }
-                    let subject = lesson.subject?.name ?? "lekcja"
-                    let signature = "\(dateStr)#\(no)#\(kind)#\(subject)"
-                    signatures.insert(signature)
-                    labelBySignature[signature] =
-                        "\(date.dayMonthShort): \(kind == "C" ? "odwołane" : "zastępstwo") — \(subject) (lekcja \(no))"
-                }
-            }
+            days += TimetableMapper.days(from: raw, rooms: rooms)
         }
 
-        let new = seen.timetableChanges.newOnes(in: signatures)
-        guard !new.isEmpty else { return }
+        let changes = TimetableChange.upcoming(in: days)
         await NotificationManager.notifyTimetableChanges(
-            new.compactMap { labelBySignature[$0] }.sorted(), student: label)
-        seen.timetableChanges.merge(signatures)
+            seen.newTimetableChanges(in: changes).map(\.summary), student: label)
+        // Logged out meanwhile? Then the stores are gone and must stay gone.
+        guard !days.isEmpty, seen.timetableChanges.hasBaseline else { return }
+        seen.markTimetableChangesSeen(changes)
     }
 
     // MARK: - Messages
@@ -173,6 +162,7 @@ enum BackgroundRefresh {
         let seen = SeenStores(account: account.login)
         let client = MessagesClient(session: session, account: account.login)
         guard let list = try? await client.inbox() else { return }
+        guard await session.isLoggedIn else { return }
 
         let unread = list.filter(\.isUnread)
         let newIDs = seen.messageIDs.newOnes(in: Set(unread.map(\.id)))
