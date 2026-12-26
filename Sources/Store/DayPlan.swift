@@ -99,11 +99,7 @@ struct DayLessons: Equatable {
             .joined(separator: " lub ")
     }
 
-    static func lessonCount(_ n: Int) -> String {
-        if n == 1 { return "1 lekcja" }
-        let isFew = (2...4).contains(n % 10) && !(12...14).contains(n % 100)
-        return "\(n) \(isFew ? "lekcje" : "lekcji")"
-    }
+    static func lessonCount(_ n: Int) -> String { Plural.text(n, "lekcja", "lekcje", "lekcji") }
 }
 
 /// Which day the Pulpit is about: today until the last child is done, then the next
