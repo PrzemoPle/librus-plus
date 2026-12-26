@@ -62,9 +62,13 @@ Kolejność ustalona 25.12.2026. Robimy wersja po wersji; każda trafia do TestF
     - ~~**Oceny**~~ — przycisk „Symulator” zamiast „f(x)”.
     - ~~**Duża czcionka systemowa i VoiceOver**~~ — układ się przestawia zamiast ucinać; wiersze mają pełne opisy. VoiceOver do sprawdzenia na telefonie.
 
-### Później
+### 1.7.0 — technika (w TestFlight od 26.12.2026, build 1016)
 
-31. **Technika** — tryb demo z przykładowymi danymi, testy pobierania i zapisu, widżet (wybór dziecka, ekran blokady, odświeżanie w tle), porządki, plik prywatności Apple.
+31. ~~**Technika**~~:
+    - ~~**Przykładowe dane**~~ — „Zobacz przykładowe dane” na ekranie logowania: dwoje wymyślonych dzieci, bez konta i bez połączenia z Librusem.
+    - ~~**Widżet**~~ — „Plan wybranego dziecka”, także na ekran blokady, odświeżany w tle; stuknięcie otwiera plan tego dziecka. Dotychczasowy widżet działa dalej, nowy trzeba dodać ręcznie z galerii. Do sprawdzenia na telefonie.
+    - ~~**Testy**~~ — pobieranie, zapis i ekrany: każdy ma po chwili przestać używać procesora i zostawia obraz na przykładowych danych.
+    - ~~**Porządki**~~ — własna ikona, plik prywatności Apple, raport diagnostyczny bez śladu tokenu, karta średniej w Ocenach.
 
 ## Utrzymanie (18.12.2026)
 
