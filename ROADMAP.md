@@ -52,9 +52,18 @@ Kolejność ustalona 25.12.2026. Robimy wersja po wersji; każda trafia do TestF
 28. ~~**Czytanie**~~ — linki, telefony i adresy do stuknięcia (także w ogłoszeniach), „Spróbuj ponownie” przy nieudanej treści, raz otwarte wiadomości bez internetu, „Pokaż starsze” (dalsze strony też do potwierdzenia na prawdziwym koncie).
 29. ~~**Stuknięcie w powiadomienie**~~ otwiera właściwe dziecko i ekran, a przy jednej nowej wiadomości od razu ją.
 
+### 1.6.0 — czytelność (w TestFlight od 26.12.2026, build 1015)
+
+30. ~~**Czytelność, część druga**~~:
+    - ~~**Szarość i wielkość tekstu**~~ — daty, nauczyciele i sale ciemniejsze (kontrast co najmniej 4,5) i o stopień większe na wszystkich ekranach.
+    - ~~**Plan**~~ — zastępstwo w dwóch liniach: co się dzieje i co było w planie („było: Historia, Ewa Kamińska”), zmiana sali słowami.
+    - ~~**Terminarz**~~ — „Dziś”, „Jutro” i „Wczoraj” przy dniach.
+    - ~~**Frekwencja**~~ — słowa i ikony zamiast „nb/u/sp”, usprawiedliwione nie wyglądają jak ostrzeżenie, liczba nieobecności zgodna z listą; spóźnienia liczą się tylko do procentu. Długa lista rysuje się przy przewijaniu.
+    - ~~**Oceny**~~ — przycisk „Symulator” zamiast „f(x)”.
+    - ~~**Duża czcionka systemowa i VoiceOver**~~ — układ się przestawia zamiast ucinać; wiersze mają pełne opisy. VoiceOver do sprawdzenia na telefonie.
+
 ### Później
 
-30. **Czytelność, część druga** — najbledsza szarość, etykieta zastępstwa w dwóch liniach, „jutro” w Terminarzu, słowa zamiast skrótów we Frekwencji, większy tekst, opisy dla VoiceOver.
 31. **Technika** — tryb demo z przykładowymi danymi, testy pobierania i zapisu, widżet (wybór dziecka, ekran blokady, odświeżanie w tle), porządki, plik prywatności Apple.
 
 ## Utrzymanie (18.12.2026)
