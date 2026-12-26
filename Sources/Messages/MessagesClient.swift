@@ -494,10 +494,11 @@ actor MessagesClient {
         return all.first { $0.name == name && $0.domain.contains(domainContains) }?.value
     }
 
+    /// Names only: the report leaves the phone, and a cookie is as good as a password.
     private func cookieInventory() -> String {
         let all = http.configuration.httpCookieStorage?.cookies ?? []
         guard !all.isEmpty else { return "(brak)" }
-        return all.map { "\($0.name)@\($0.domain)=\($0.value.prefix(6))…" }.joined(separator: " ")
+        return all.map { "\($0.name)@\($0.domain)" }.joined(separator: " ")
     }
 
     // MARK: - HTTP

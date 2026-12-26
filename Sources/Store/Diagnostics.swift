@@ -54,7 +54,7 @@ struct Diagnostics {
         do {
             let token = try await session.validAccessToken(account: account)
             return DiagnosticResult(name: "Logowanie (Portal → Synergia)", ok: !token.isEmpty,
-                                    detail: token.isEmpty ? "pusty token" : "token OK (\(token.prefix(6))…)")
+                                    detail: token.isEmpty ? "pusty token" : "token OK")
         } catch {
             let msg = (error as? LocalizedError)?.errorDescription ?? "\(error)"
             return DiagnosticResult(name: "Logowanie (Portal → Synergia)", ok: false, detail: msg)
