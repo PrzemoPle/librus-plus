@@ -61,6 +61,8 @@ targets:
     sources:
       - path: Sources/Widget
       - path: Sources/Shared
+      - path: Resources/Widget/PrivacyInfo.xcprivacy
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: pl.plewinscy.dzienniczek.widget
