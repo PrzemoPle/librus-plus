@@ -26,11 +26,11 @@ actor MessagesClient {
     init(session: LibrusSession, account: String? = nil) {
         self.session = session
         self.account = account
-        let config = HTTP.sessionConfiguration()
+        // Every request below names its own User-Agent.
+        let config = HTTP.sessionConfiguration(child: account)
         config.httpCookieAcceptPolicy = .always
         config.httpShouldSetCookies = true
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
-        config.httpAdditionalHeaders = ["User-Agent": Librus.browserUserAgent]
         self.http = URLSession(configuration: config)
     }
 

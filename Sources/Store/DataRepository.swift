@@ -130,12 +130,15 @@ final class DataRepository {
     }
 
     func markGradesSeen() {
+        // A screen that closes with the session reports in after the wipe.
+        guard !isClosed else { return }
         seen.grades.merge(allGradeIDs)
         gradeSeenTick &+= 1
     }
 
     /// Opened from the Pulpit: the other new grades are still waiting.
     func markGradeSeen(_ grade: GradeItem) {
+        guard !isClosed else { return }
         seen.grades.merge([grade.id])
         gradeSeenTick &+= 1
     }
@@ -306,7 +309,7 @@ final class DataRepository {
     /// an unchanged entry is not re-saved, so running it after every refresh is cheap.
     @discardableResult
     func syncCalendarIfEnabled() async -> CalendarSync.SyncResult? {
-        guard CalendarSync.isEnabled else { return nil }
+        guard CalendarSync.isEnabled, !Demo.isOn else { return nil }
         return await CalendarSync.sync(events: events, bellSchedule: bellSchedule,
                                        account: account.login, label: calendarLabel,
                                        adoptsLegacy: adoptsLegacyCalendarEntries)
@@ -892,7 +895,7 @@ final class DataRepository {
 
     /// Leaves the plan for the widgets, which then have to be told to look again.
     func publishToWidget() {
-        guard !isClosed else { return }
+        guard !isClosed, !Demo.isOn else { return }
         let days = WidgetFeed.Day.upcoming(in: timetableWeeks)
         let updated = timetableSyncedAt[LibrusDate.ymdString(LibrusDate.weekStart())]
         SharedStore.update { $0.update(account.login, days: days, updated: updated) }

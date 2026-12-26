@@ -9,10 +9,15 @@ enum HTTP {
 
     /// Base for every session. The system default lets one request drag on for up to
     /// seven days; a parent checking the first lesson needs an answer or an error.
-    static func sessionConfiguration() -> URLSessionConfiguration {
+    /// `child`: whose inbox the session is for, when it is for one.
+    static func sessionConfiguration(child: String? = nil) -> URLSessionConfiguration {
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = 30
         config.timeoutIntervalForResource = 60
+        if Demo.isOn {
+            DemoLibrus.takeOver(config, child: child)
+            return config
+        }
         #if DEBUG
         if !testProtocols.isEmpty { config.protocolClasses = testProtocols }
         testCookies.forEach { config.httpCookieStorage?.setCookie($0) }

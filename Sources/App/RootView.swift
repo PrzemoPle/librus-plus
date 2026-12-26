@@ -17,12 +17,14 @@ struct RootView: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             case .loggedIn:
                 if let repo = app.repository {
-                    // Keyed on the child: switching rebuilds the tabs with fresh
-                    // navigation, so no detail view of the other child lingers.
-                    MainTabView()
-                        .environment(repo)
-                        .id("\(repo.account.login)#\(app.navigationEpoch)")
-                        .transition(switchTransition)
+                    if app.isDemo {
+                        VStack(spacing: 0) {
+                            DemoBar()
+                            ZStack { tabs(of: repo) }
+                        }
+                    } else {
+                        tabs(of: repo)
+                    }
                 } else {
                     LaunchView()
                 }
@@ -32,6 +34,9 @@ struct RootView: View {
         .animation(Theme.Motion.standard, value: app.repository?.account.login)
         .task {
             if case .loading = app.phase { await app.bootstrap() }
+            #if DEBUG
+            await app.openDemoIfAsked(bar: layout)
+            #endif
         }
         .onChange(of: scenePhase) { _, phase in
             // Returning to the foreground (incl. from the app switcher) — refresh.
@@ -45,6 +50,15 @@ struct RootView: View {
         }
         .onChange(of: tapped.route, initial: true) { openTappedNotification() }
         .onChange(of: app.phase) { openTappedNotification() }
+    }
+
+    /// Keyed on the child: switching rebuilds the tabs with fresh navigation, so no
+    /// detail view of the other child lingers.
+    private func tabs(of repo: DataRepository) -> some View {
+        MainTabView()
+            .environment(repo)
+            .id("\(repo.account.login)#\(app.navigationEpoch)")
+            .transition(switchTransition)
     }
 
     /// Before the login is known the notification waits for the next phase.
@@ -72,7 +86,7 @@ struct RootView: View {
 private struct LaunchView: View {
     var body: some View {
         VStack(spacing: Theme.Space.lg) {
-            Image(systemName: "graduationcap.fill")
+            Image(systemName: "book.closed.fill")
                 .font(.system(size: 40, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 76, height: 76)

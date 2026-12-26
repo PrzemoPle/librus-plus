@@ -88,6 +88,8 @@ struct Credentials: Codable, Equatable {
     }
 
     func save() {
+        // Made-up children would look like a real login at the next launch.
+        guard !Demo.isOn else { return }
         Keychain.setJSON(self, for: Credentials.keychainKey)
     }
 

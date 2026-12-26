@@ -27,7 +27,7 @@ enum BackgroundRefresh {
     @MainActor static func runForegroundChecksIfDue(
         session: LibrusSession, minInterval: TimeInterval = 15 * 60
     ) async {
-        guard anyEnabled else { return }
+        guard anyEnabled, !Demo.isOn else { return }
         let d = UserDefaults.standard
         let now = Date().timeIntervalSince1970
         let last = d.double(forKey: lastForegroundCheckKey)
@@ -84,6 +84,8 @@ enum BackgroundRefresh {
 
     /// `feedsWidgets` fetches the plan even when nobody asked to be notified about it.
     static func runAllChecks(session: LibrusSession? = nil, feedsWidgets: Bool = false) async {
+        // Nobody is notified about made-up children.
+        guard !Demo.isOn else { return }
         // One session for all three checks — a single token refresh, not three
         // separate ones hammering the portal on every background wake-up. The
         // foreground caller passes its live session so we don't spin up a second one.

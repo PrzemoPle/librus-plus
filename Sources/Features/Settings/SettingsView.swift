@@ -108,87 +108,44 @@ struct SettingsView: View {
                 } label: {
                     Label("Odśwież wszystko", systemImage: "arrow.clockwise")
                 }
-                NavigationLink {
-                    DiagnosticsView()
-                } label: {
-                    Label("Diagnostyka połączenia", systemImage: "stethoscope")
-                }
-            }
-
-            Section {
-                Toggle(isOn: $notifyNewGrades) {
-                    Label("Nowe oceny", systemImage: "checkmark.seal")
-                }
-                Toggle(isOn: $notifyTimetable) {
-                    Label("Zmiany w planie lekcji", systemImage: "calendar.badge.exclamationmark")
-                }
-                Toggle(isOn: $notifyMessages) {
-                    Label("Nowe wiadomości", systemImage: "envelope.badge")
-                }
-                if notifyNewGrades || notifyTimetable || notifyMessages {
-                    Button {
-                        Task {
-                            let text: String
-                            switch await NotificationManager.sendTestNotification() {
-                            case .scheduled:
-                                text = "Wysłane. Powiadomienie powinno pojawić się za chwilę. "
-                                    + "Jeśli nie przychodzi — sprawdź Ustawienia iOS → Powiadomienia → Dzienniczek."
-                            case .denied:
-                                text = "Powiadomienia są wyłączone dla aplikacji. "
-                                    + "Włącz je w Ustawieniach iOS → Powiadomienia → Dzienniczek."
-                            case .failed(let detail):
-                                text = "System odrzucił powiadomienie: \(detail)"
-                            }
-                            notice = Notice(title: "Powiadomienie testowe", message: text)
-                        }
+                if !app.isDemo {
+                    NavigationLink {
+                        DiagnosticsView()
                     } label: {
-                        Label("Wyślij powiadomienie testowe", systemImage: "paperplane")
+                        Label("Diagnostyka połączenia", systemImage: "stethoscope")
                     }
                 }
-            } header: {
-                Text("Powiadomienia")
             } footer: {
-                Text("O tym, kiedy odświeżyć aplikację w tle, decyduje iOS, więc powiadomienie może przyjść kilka godzin po zmianie. Po otwarciu aplikacja sprawdza wszystko od razu.")
-                    .foregroundStyle(.quiet)
+                if app.isDemo {
+                    Text("W podglądzie nie działają powiadomienia, kalendarz ani widżety. Włączysz je po zalogowaniu.")
+                        .foregroundStyle(.quiet)
+                }
+            }
+
+            if !app.isDemo {
+                notificationsSection
+                calendarSection
             }
 
             Section {
-                Toggle(isOn: $syncCalendar) {
-                    Label("Dodawaj wpisy do Kalendarza", systemImage: "calendar.badge.plus")
-                }
-                if syncCalendar {
+                if app.isDemo {
                     Button {
-                        Task { await syncCalendarNow() }
+                        Haptics.tap()
+                        app.closeDemo()
                     } label: {
-                        HStack {
-                            Label("Synchronizuj teraz", systemImage: "arrow.triangle.2.circlepath")
-                            Spacer()
-                            if isSyncingCalendar { ProgressView() }
-                        }
+                        Label("Zakończ podgląd", systemImage: "rectangle.portrait.and.arrow.right")
                     }
-                    .disabled(isSyncingCalendar)
-
+                } else {
                     Button(role: .destructive) {
-                        confirmCalendarRemoval = true
+                        showLogoutConfirm = true
                     } label: {
-                        Label("Usuń kalendarz „\(CalendarSync.calendarTitle)”", systemImage: "trash")
+                        Label("Wyloguj się", systemImage: "rectangle.portrait.and.arrow.right")
                     }
                 }
-            } header: {
-                Text("Kalendarz")
             } footer: {
-                Text("Wpisy z terminarza trafiają do osobnego kalendarza „\(CalendarSync.calendarTitle)” i odświeżają się przy każdej synchronizacji — zmieniony wpis jest aktualizowany, usunięty znika. Twoje własne wydarzenia nie są odczytywane ani zmieniane.")
-                    .foregroundStyle(.quiet)
-            }
-
-            Section {
-                Button(role: .destructive) {
-                    showLogoutConfirm = true
-                } label: {
-                    Label("Wyloguj się", systemImage: "rectangle.portrait.and.arrow.right")
-                }
-            } footer: {
-                Text("Wylogowanie usuwa dane logowania z Keychaina oraz lokalną pamięć podręczną.")
+                Text(app.isDemo
+                     ? "Przykładowe dane znikną z telefonu."
+                     : "Wylogowanie usuwa dane logowania z Keychaina oraz lokalną pamięć podręczną.")
                     .foregroundStyle(.quiet)
             }
 
@@ -256,6 +213,78 @@ struct SettingsView: View {
         ), presenting: notice) { _ in
             Button("OK", role: .cancel) {}
         } message: { Text($0.message) }
+    }
+
+    // MARK: - Sections off in the preview
+
+    private var notificationsSection: some View {
+        Section {
+            Toggle(isOn: $notifyNewGrades) {
+                Label("Nowe oceny", systemImage: "checkmark.seal")
+            }
+            Toggle(isOn: $notifyTimetable) {
+                Label("Zmiany w planie lekcji", systemImage: "calendar.badge.exclamationmark")
+            }
+            Toggle(isOn: $notifyMessages) {
+                Label("Nowe wiadomości", systemImage: "envelope.badge")
+            }
+            if notifyNewGrades || notifyTimetable || notifyMessages {
+                Button {
+                    Task {
+                        let text: String
+                        switch await NotificationManager.sendTestNotification() {
+                        case .scheduled:
+                            text = "Wysłane. Powiadomienie powinno pojawić się za chwilę. "
+                                + "Jeśli nie przychodzi — sprawdź Ustawienia iOS → Powiadomienia → Dzienniczek."
+                        case .denied:
+                            text = "Powiadomienia są wyłączone dla aplikacji. "
+                                + "Włącz je w Ustawieniach iOS → Powiadomienia → Dzienniczek."
+                        case .failed(let detail):
+                            text = "System odrzucił powiadomienie: \(detail)"
+                        }
+                        notice = Notice(title: "Powiadomienie testowe", message: text)
+                    }
+                } label: {
+                    Label("Wyślij powiadomienie testowe", systemImage: "paperplane")
+                }
+            }
+        } header: {
+            Text("Powiadomienia")
+        } footer: {
+            Text("O tym, kiedy odświeżyć aplikację w tle, decyduje iOS, więc powiadomienie może przyjść kilka godzin po zmianie. Po otwarciu aplikacja sprawdza wszystko od razu.")
+                .foregroundStyle(.quiet)
+        }
+    }
+
+    private var calendarSection: some View {
+        Section {
+            Toggle(isOn: $syncCalendar) {
+                Label("Dodawaj wpisy do Kalendarza", systemImage: "calendar.badge.plus")
+            }
+            if syncCalendar {
+                Button {
+                    Task { await syncCalendarNow() }
+                } label: {
+                    HStack {
+                        Label("Synchronizuj teraz", systemImage: "arrow.triangle.2.circlepath")
+                        Spacer()
+                        if isSyncingCalendar { ProgressView() }
+                    }
+                }
+                .disabled(isSyncingCalendar)
+
+                Button(role: .destructive) {
+                    confirmCalendarRemoval = true
+                } label: {
+                    Label("Usuń kalendarz „\(CalendarSync.calendarTitle)”", systemImage: "trash")
+                }
+            }
+        } header: {
+            Text("Kalendarz")
+        } footer: {
+            Text("Wpisy z terminarza trafiają do osobnego kalendarza „\(CalendarSync.calendarTitle)” i odświeżają się przy każdej synchronizacji — zmieniony wpis jest aktualizowany, usunięty znika. Twoje własne wydarzenia nie są odczytywane ani zmieniane.")
+                .foregroundStyle(.quiet)
+        }
     }
 
     /// Turning the mirror on asks for Calendar access and does a first pass right

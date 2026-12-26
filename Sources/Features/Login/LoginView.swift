@@ -31,7 +31,6 @@ struct LoginView: View {
             }
         }
         .screenBackground()
-        .onAppear { focus = .login }
         .animation(Theme.Motion.standard, value: app.loginError)
     }
 
@@ -40,7 +39,7 @@ struct LoginView: View {
             Spacer(minLength: 0)
 
             VStack(spacing: Theme.Space.md) {
-                Image(systemName: "graduationcap.fill")
+                Image(systemName: "book.closed.fill")
                     .font(.system(size: 44, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 84, height: 84)
@@ -99,19 +98,34 @@ struct LoginView: View {
                 ErrorBanner(message: error).id(Self.errorAnchor)
             }
 
-            Button(action: attemptLogin) {
-                Group {
-                    if app.isLoggingIn {
-                        ProgressView().tint(.white)
-                    } else {
-                        Text("Zaloguj").fontWeight(.semibold)
+            VStack(spacing: Theme.Space.sm) {
+                Button(action: attemptLogin) {
+                    Group {
+                        if app.isLoggingIn {
+                            ProgressView().tint(.white)
+                        } else {
+                            Text("Zaloguj").fontWeight(.semibold)
+                        }
                     }
+                    .frame(maxWidth: .infinity)
                 }
-                .frame(maxWidth: .infinity)
+                .primaryActionStyle()
+                .controlSize(.large)
+                .disabled(login.isEmpty || password.isEmpty || app.isLoggingIn)
+
+                Button {
+                    focus = nil
+                    Haptics.tap()
+                    Task { await app.openDemo() }
+                } label: {
+                    Text("Zobacz przykładowe dane")
+                        .fontWeight(.semibold)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .disabled(app.isLoggingIn)
             }
-            .primaryActionStyle()
-            .controlSize(.large)
-            .disabled(login.isEmpty || password.isEmpty || app.isLoggingIn)
 
             VStack(spacing: Theme.Space.sm) {
                 Text("Zaloguj się **e‑mailem Konta LIBRUS** — tym samym co w oficjalnej apce Librus / na konto.librus.pl. Sam login szkolny (`1234567u`) tu nie zadziała.")

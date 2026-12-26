@@ -11,7 +11,9 @@ import Foundation
 enum Cache {
     private static let protection = FileProtectionType.completeUntilFirstUserAuthentication
 
-    private static let dir: URL = {
+    private static var dir: URL { Demo.isOn ? Demo.folder : ownDir }
+
+    private static let ownDir: URL = {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         let url = base.appendingPathComponent("MojLibrusCache", isDirectory: true)
         prepare(url)

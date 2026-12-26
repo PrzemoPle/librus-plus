@@ -37,7 +37,10 @@ final class AppState {
     }
 
     private(set) var phase: Phase = .loading
-    let session: LibrusSession
+    /// Another one while the preview is open, so real and made-up data never meet.
+    private(set) var session: LibrusSession
+    /// The app shows made-up children (`Demo`).
+    private(set) var isDemo = false
 
     init(session: LibrusSession = LibrusSession()) {
         self.session = session
@@ -123,7 +126,37 @@ final class AppState {
         }
     }
 
+    // MARK: - Preview
+
+    /// The whole app on made-up data, for a parent who hasn't logged in yet.
+    func openDemo() async {
+        guard phase == .loggedOut, !isDemo, !isLoggingIn else { return }
+        isDemo = true
+        loginError = nil
+        session = Demo.start()
+        await activateSelectedAccount()
+        phase = .loggedIn
+        await refreshFamily()
+    }
+
+    func closeDemo() {
+        guard isDemo else { return }
+        phase = .loggedOut
+        for repo in family { repo.close() }
+        forgetFamily()
+        portalLogin = nil
+        selectedTab = .dashboard
+        timetableWeekStart = LibrusDate.defaultTimetableWeekStart()
+        Demo.stop()
+        // Only now: a session belongs for good to the side it was made on.
+        session = LibrusSession(credentials: nil)
+        isDemo = false
+    }
+
+    // MARK: - Logging out
+
     func logOut() async {
+        if isDemo { return closeDemo() }
         // A sync still in flight for any child must not write its data back after
         // the wipe — close them all first.
         for repo in family { repo.close() }
@@ -238,6 +271,7 @@ final class AppState {
     /// Keeps the cached data so the user isn't staring at a blank screen after re-login.
     func handleSessionExpired() async {
         guard phase == .loggedIn else { return }
+        if isDemo { return closeDemo() }
         // Grades, timetable and messages load side by side and may all report the
         // same dead session — leave `.loggedIn` before the first suspension.
         phase = .loggedOut
@@ -258,9 +292,13 @@ final class AppState {
     }
 
     private func activateSelectedAccount() async {
+        let session = session
         let linked = await session.accounts
         let selected = await session.selectedAccount?.login
-        portalLogin = await session.portalLogin
+        let login = await session.portalLogin
+        // The preview may have been closed in the meantime.
+        guard session === self.session else { return }
+        portalLogin = login
         accounts = linked
 
         let children = linked.map { account in repository(of: account) ?? makeRepository(for: account) }
@@ -273,6 +311,7 @@ final class AppState {
         family = children
         repository = children.first { $0.isActive }
 
+        guard !isDemo else { return }
         SharedStore.update { $0.link(linked.map { ($0.login, $0.shortName) }, selected: selected) }
         for repo in children { repo.publishToWidget() }
         WidgetRefresher.reload()

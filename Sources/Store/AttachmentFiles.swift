@@ -6,8 +6,9 @@ enum AttachmentFiles {
     private static let longestName = 100
 
     private static var root: URL {
-        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Zalaczniki", isDirectory: true)
+        let base = Demo.isOn
+            ? Demo.folder : FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        return base.appendingPathComponent("Zalaczniki", isDirectory: true)
     }
 
     private static func folder(of attachment: MessagesClient.Attachment, account: String) -> URL {
