@@ -31,11 +31,6 @@ final class GradeMathTests: XCTestCase {
         XCTAssertNil(GradeMath.weightedAverage([makeGrade(value: nil, weight: 1)]))
     }
 
-    func testArithmeticAverage() {
-        let grades = [makeGrade(value: 5, weight: 1), makeGrade(value: 4, weight: 1)]
-        XCTAssertEqual(GradeMath.arithmeticAverage(grades), 4.5)
-    }
-
     private func makeGrade(value: Double?, weight: Double) -> GradeItem {
         GradeItem(id: Int.random(in: 1...9_999_999), raw: value.map { "\(Int($0))" } ?? "np",
                   value: value, weight: weight, semester: 1, kind: .normal,

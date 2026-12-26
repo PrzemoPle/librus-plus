@@ -38,12 +38,6 @@ enum GradeMath {
         return valueSum / weightSum
     }
 
-    static func arithmeticAverage(_ grades: [GradeItem]) -> Double? {
-        let values = grades.compactMap(\.value)
-        guard !values.isEmpty else { return nil }
-        return values.reduce(0, +) / Double(values.count)
-    }
-
     private static let polish = Locale(identifier: "pl_PL")
 
     /// Averages and grade values: "3,57". The gradebook is Polish, so the decimal

@@ -130,11 +130,6 @@ enum LibrusDate {
     static func days(from a: Date, to b: Date) -> Int {
         calendar.dateComponents([.day], from: calendar.startOfDay(for: a), to: calendar.startOfDay(for: b)).day ?? 0
     }
-
-    static var nowSecondsOfDay: Int {
-        let c = calendar.dateComponents([.hour, .minute, .second], from: Date())
-        return (c.hour ?? 0) * 3600 + (c.minute ?? 0) * 60 + (c.second ?? 0)
-    }
 }
 
 extension Date {

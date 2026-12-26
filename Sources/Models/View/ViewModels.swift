@@ -44,14 +44,6 @@ struct SubjectGrades: Identifiable, Codable, Hashable {
     func average(_ filter: SemesterFilter, current: Int) -> Double? {
         GradeMath.weightedAverage(normalGrades(filter, current: current))
     }
-
-    func proposedFinal(_ filter: SemesterFilter, current: Int) -> GradeItem? {
-        filtered(filter, current: current).first { $0.kind == .yearProposed || $0.kind == .semesterProposed }
-    }
-
-    func finalGrade(_ filter: SemesterFilter, current: Int) -> GradeItem? {
-        filtered(filter, current: current).first { $0.kind == .yearFinal || $0.kind == .semesterFinal }
-    }
 }
 
 // MARK: - Timetable
@@ -140,8 +132,6 @@ struct TimetableDay: Identifiable, Codable, Hashable {
     var id: Date { date }
     let date: Date
     let entries: [TimetableEntry]
-
-    var hasLessons: Bool { !entries.isEmpty }
 }
 
 // MARK: - Attendance
@@ -159,8 +149,6 @@ enum AttendanceKind: String, Codable, CaseIterable {
         case .released: return "Zwolnienie"
         }
     }
-
-    var countsAsAbsence: Bool { self == .absent }
 }
 
 struct AttendanceItem: Identifiable, Codable, Hashable {

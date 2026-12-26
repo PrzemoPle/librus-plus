@@ -52,14 +52,6 @@ enum Keychain {
         SecItemDelete(query as CFDictionary)
     }
 
-    static func setString(_ value: String, for key: String) {
-        set(Data(value.utf8), for: key)
-    }
-
-    static func string(_ key: String) -> String? {
-        get(key).flatMap { String(data: $0, encoding: .utf8) }
-    }
-
     static func setJSON<T: Encodable>(_ value: T, for key: String) {
         if let data = try? JSONEncoder().encode(value) {
             set(data, for: key)

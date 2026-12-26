@@ -156,21 +156,4 @@ final class DecodingTests: XCTestCase {
         let resp = try decoder.decode(RawMeResponse.self, from: Data(json.utf8))
         XCTAssertEqual(resp.me.displayName, "Jan Kowalski")
     }
-
-    func testXMLTreeParsing() throws {
-        let xml = """
-        <response><GetList><data>
-          <ArrayItem><messageId>42</messageId><topic>Test</topic>
-          <sendDate>2026-09-01 08:00:00</sendDate>
-          <senderFirstName>Anna</senderFirstName><senderLastName>Nowak</senderLastName>
-          <isAnyFileAttached>1</isAnyFileAttached></ArrayItem>
-        </data></GetList></response>
-        """
-        let root = try XCTUnwrap(XMLTreeNode.parse(xml))
-        let data = try XCTUnwrap(root.firstNode(path: ["GetList", "data"]))
-        XCTAssertEqual(data.children.count, 1)
-        XCTAssertEqual(data.children[0].childText("messageId"), "42")
-        XCTAssertEqual(data.children[0].childText("topic"), "Test")
-        XCTAssertEqual(data.children[0].childText("isAnyFileAttached"), "1")
-    }
 }

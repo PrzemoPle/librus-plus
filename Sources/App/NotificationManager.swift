@@ -92,8 +92,7 @@ enum NotificationManager {
     }
 
     /// Fires a local notification a few seconds out, requesting permission first if
-    /// it was never asked. Returns what actually happened so the UI can explain it
-    /// (in a LiveContainer / sideload, notifications often don't work at all).
+    /// it was never asked. Returns what actually happened so the UI can explain it.
     static func sendTestNotification() async -> TestOutcome {
         let center = UNUserNotificationCenter.current()
         var status = await center.notificationSettings().authorizationStatus

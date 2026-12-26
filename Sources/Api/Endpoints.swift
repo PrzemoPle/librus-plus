@@ -39,7 +39,6 @@ enum Librus {
     static let browserUserAgent =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Gecko/20100101 Firefox/62.0"
     static let synergiaBase = URL(string: "https://synergia.librus.pl")!
-    static let messagesModuleBase = URL(string: "https://wiadomosci.librus.pl/module")!
     static let synergiaTokenLoginPath = "/loguj/token/TOKEN/przenies"
 
     // MARK: REST v2.0 endpoint paths

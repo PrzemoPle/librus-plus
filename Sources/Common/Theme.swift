@@ -19,7 +19,6 @@ enum Theme {
         static let sm: CGFloat = 10
         static let md: CGFloat = 14
         static let lg: CGFloat = 20
-        static let pill: CGFloat = 999
     }
 
     // MARK: Motion — short, spatial, context-aware
@@ -40,8 +39,6 @@ extension Color {
     static let appGroupedBackground = Color(uiColor: .systemGroupedBackground)
     /// Elevated surface (cards, tiles).
     static let appSurface = Color(uiColor: .secondarySystemGroupedBackground)
-    /// Surface nested inside a card.
-    static let appSurfaceRaised = Color(uiColor: .tertiarySystemGroupedBackground)
     /// Hairline borders / dividers.
     static let appHairline = Color(uiColor: .separator)
     /// Subtle fill for chips / progress tracks.

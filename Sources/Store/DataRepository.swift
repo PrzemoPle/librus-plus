@@ -294,8 +294,8 @@ final class DataRepository {
                 try await withOneRetry { try await self.performCoreFetch() }
                 guard !isClosed else { return }
                 lastError = nil
-                // Sideload can't rely on the background task firing — also surface new
-                // grades / timetable changes / messages as notifications on open.
+                // iOS may not run the background task for hours, so new grades, timetable
+                // changes and messages are also announced when the app is opened.
                 await BackgroundRefresh.runForegroundChecksIfDue(session: session)
                 guard !isClosed else { return }
                 await syncCalendarIfEnabled()
@@ -797,7 +797,7 @@ final class DataRepository {
         announcements.filter { !isAnnouncementRead($0) }.count
     }
 
-    var unreadMessageCount: Int { unreadMessageCountLocal }
+    var unreadMessageCount: Int { messagesInbox.filter { !isMessageRead($0) }.count }
 
     /// What waits for this child's parents, for the family list on the Pulpit.
     var unread: UnreadItem.Source {
@@ -926,9 +926,5 @@ final class DataRepository {
     func setMessageRead(_ m: MessageItem, read: Bool) {
         if read { readMessageIDs.insert(m.id) } else { readMessageIDs.remove(m.id) }
         saveCache()
-    }
-
-    var unreadMessageCountLocal: Int {
-        messagesInbox.filter { !isMessageRead($0) }.count
     }
 }

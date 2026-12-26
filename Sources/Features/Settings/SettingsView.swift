@@ -148,7 +148,7 @@ struct SettingsView: View {
             } header: {
                 Text("Powiadomienia")
             } footer: {
-                Text("Eksperymentalne. iOS sam decyduje, kiedy odświeżyć aplikację w tle — dla apek sideloadowanych bywa to rzadko. Plakietki „nowa” w aplikacji działają zawsze.")
+                Text("O tym, kiedy odświeżyć aplikację w tle, decyduje iOS, więc powiadomienie może przyjść kilka godzin po zmianie. Po otwarciu aplikacja sprawdza wszystko od razu.")
                     .foregroundStyle(.quiet)
             }
 

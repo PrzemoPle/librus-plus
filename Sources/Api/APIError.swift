@@ -105,17 +105,6 @@ enum APIError: LocalizedError, Equatable {
         if status == 429 || status >= 500 { throw APIError.server(code: status, body: nil) }
     }
 
-    /// Maps the `error` string in a failed `OAuth/Token` response.
-    static func fromTokenError(_ error: String) -> APIError {
-        switch error {
-        case "librus_captcha_needed": return .captchaNeeded
-        case "invalid_grant": return .invalidCredentials
-        case "invalid_client": return .librus(code: error, message: "Nieprawidłowy klient OAuth.")
-        case "connection_problems": return .network("connection_problems")
-        default: return .librus(code: error, message: nil)
-        }
-    }
-
     /// Maps the `Code` field in a failed `2.0/*` response.
     static func fromAPICode(_ code: String, message: String?) -> APIError {
         switch code {
