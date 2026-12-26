@@ -66,13 +66,13 @@ struct MessageDetailView: View {
         VStack(alignment: .leading, spacing: Theme.Space.md) {
             Text(message.subject.isEmpty ? "(bez tematu)" : message.subject)
                 .font(.title2.weight(.bold))
-            HStack(spacing: Theme.Space.md) {
+            LineOrStack(spacing: Theme.Space.md) {
                 Label(message.correspondent,
                       systemImage: folder == .sent ? "paperplane.fill" : "person.fill")
                 if let date = message.sentDate { Label(date.dayMonthYear, systemImage: "calendar") }
             }
-            .font(.caption)
-            .foregroundStyle(.secondary)
+            .font(.footnote)
+            .foregroundStyle(.quiet)
         }
     }
 
@@ -85,7 +85,7 @@ struct MessageDetailView: View {
                         Text("Niewysłana odpowiedź").font(.subheadline.weight(.semibold))
                         Text(draft.text.isEmpty ? draft.subject : draft.text)
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.quiet)
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)
                     }
@@ -139,16 +139,20 @@ private struct ReceiptsSection: View {
         SectionCard("Odczytanie", systemImage: "checkmark.circle") {
             VStack(spacing: Theme.Space.sm) {
                 ForEach(receipts) { receipt in
-                    HStack(spacing: Theme.Space.sm) {
-                        Image(systemName: receipt.readAt == nil ? "circle" : "checkmark.circle.fill")
-                            .font(.caption)
-                            .foregroundStyle(receipt.readAt == nil ? Color.secondary : Color.positive)
-                        Text(receipt.name).font(.callout).lineLimit(1)
-                        Spacer(minLength: Theme.Space.sm)
+                    LineOrStack {
+                        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.sm) {
+                            Image(systemName: receipt.readAt == nil ? "circle" : "checkmark.circle.fill")
+                                .font(.footnote)
+                                .foregroundStyle(receipt.readAt == nil ? Color.quiet : Color.positive)
+                                .accessibilityHidden(true)
+                            Text(receipt.name).font(.callout)
+                        }
+                    } trailing: {
                         Text(receipt.readAt ?? "nieodczytane")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .font(.footnote)
+                            .foregroundStyle(.quiet)
                     }
+                    .accessibilityElement(children: .combine)
                 }
             }
         }

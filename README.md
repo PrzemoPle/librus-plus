@@ -91,7 +91,7 @@ przez **SideStore / AltStore** darmowym Apple ID.
 | Powiadomienia (osobno: oceny / zmiany w planie / wiadomości), *eksperymentalne*; stuknięcie otwiera właściwe dziecko i ekran | `BGAppRefreshTask` |
 | Ustawienia → **Dodawaj wpisy do Kalendarza** — terminarz w systemowym Kalendarzu | `EventKit` |
 
-Nowe oceny są oznaczane plakietką „NOWE" + liczbą na zakładce (lokalne śledzenie, działa
+Nowe oceny są oznaczane plakietką „nowa” + liczbą na zakładce (lokalne śledzenie, działa
 zawsze, niezależnie od powiadomień w tle). Chwilowy błąd jednego endpointu nie czyści
 ekranu — zostają dane z cache (tryb offline).
 

@@ -67,6 +67,19 @@ extension Color {
     }
 }
 
+extension ShapeStyle where Self == Color {
+    /// Supporting text: dates, teachers, rooms, captions. The system's `.secondary` has
+    /// a contrast of only 3.4 in the light theme, too little for small type.
+    static var quiet: Color { quietGrey }
+}
+
+private let quietGrey = Color(uiColor: UIColor { traits in
+    // Follows "Increase Contrast", as the system greys do.
+    let isStrong = traits.accessibilityContrast == .high
+    let level: CGFloat = traits.userInterfaceStyle == .dark ? (isStrong ? 0.82 : 0.66) : (isStrong ? 0.27 : 0.40)
+    return UIColor(red: level, green: level, blue: level + 0.03, alpha: 1)
+})
+
 // MARK: - Grade colour scale (1 red → 6 green)
 
 private let gradeThree = Color.dynamic(light: (0.51, 0.39, 0.00), dark: (0.92, 0.78, 0.20))
@@ -89,9 +102,20 @@ func attendanceColor(_ kind: AttendanceKind) -> Color {
     switch kind {
     case .present, .presentCustom: return .positive
     case .absent: return .negative
-    case .absentExcused: return .warning
+    // Settled: nothing left for a parent to do about it.
+    case .absentExcused: return .quiet
     case .belated: return .info
     case .released: return .info
+    }
+}
+
+func attendanceIcon(_ kind: AttendanceKind) -> String {
+    switch kind {
+    case .present, .presentCustom: return "checkmark"
+    case .absent: return "xmark"
+    case .absentExcused: return "checkmark.shield"
+    case .belated: return "clock"
+    case .released: return "figure.walk.departure"
     }
 }
 

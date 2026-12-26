@@ -13,6 +13,7 @@ struct AttachmentsSection: View {
     /// The last one tapped: only that one may open by itself when it arrives.
     @State private var awaited: String?
     @State private var preview: URL?
+    @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 22
 
     private static let librusWebsite = URL(string: "https://portal.librus.pl/rodzina")!
 
@@ -22,7 +23,7 @@ struct AttachmentsSection: View {
                 Text("Według Librusa ta wiadomość ma załącznik, ale aplikacja nie potrafi go odczytać. "
                      + "Otworzysz go na stronie Librusa.")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.quiet)
                 Link("Otwórz stronę Librusa", destination: Self.librusWebsite)
                     .font(.subheadline.weight(.semibold))
                     .frame(minHeight: 44)
@@ -45,7 +46,7 @@ struct AttachmentsSection: View {
             HStack(spacing: Theme.Space.md) {
                 Image(systemName: Self.icon(for: attachment.name))
                     .foregroundStyle(.tint)
-                    .frame(width: 22)
+                    .frame(width: iconWidth)
                 Text(attachment.name)
                     .font(.callout)
                     .multilineTextAlignment(.leading)

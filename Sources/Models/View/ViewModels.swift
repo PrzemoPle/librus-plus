@@ -71,10 +71,12 @@ struct TimetableEntry: Identifiable, Codable, Hashable {
     let originalDate: Date?
     let isCancelled: Bool
     let isSubstitution: Bool
-    let note: String?
     /// The planned subject, when a substitution replaced it with another one.
     /// Missing in plans cached before 1.4.0.
     var originalSubject: String?
+    /// The planned teacher, when someone else takes the lesson.
+    /// Missing in plans cached before 1.6.0.
+    var originalTeacher: String?
 
     var roomChanged: Bool {
         guard let originalClassroom, let classroom else { return false }
@@ -97,6 +99,43 @@ struct TimetableEntry: Identifiable, Codable, Hashable {
     }
 }
 
+extension TimetableEntry {
+    enum Change {
+        case cancelled, moved, substitution
+
+        var title: String {
+            switch self {
+            case .cancelled: return "Lekcja odwołana"
+            case .moved: return "Przeniesiona"
+            case .substitution: return "Zastępstwo"
+            }
+        }
+    }
+
+    /// The one thing to say about the lesson; a new room is shown separately.
+    var change: Change? {
+        if isCancelled { return .cancelled }
+        if isMoved { return .moved }
+        return isSubstitution ? .substitution : nil
+    }
+
+    /// What the plan had before the change: "było: Historia, Ewa Kamińska", or
+    /// "za: Ewa Kamińska" when only the teacher is different.
+    var planned: String? {
+        guard change != .cancelled else { return nil }
+        if originalDate == nil, originalSubject == nil { return originalTeacher.map { "za: \($0)" } }
+        let parts = [originalDate?.formattedPL("EEEE, d MMM"), originalSubject, originalTeacher].compactMap { $0 }
+        return "było: \(parts.joined(separator: ", "))"
+    }
+
+    /// "sala 12", or "sala 15 zamiast 31".
+    var roomText: String? {
+        guard let classroom else { return nil }
+        guard roomChanged, let originalClassroom else { return RoomLabel.text(classroom) }
+        return "\(RoomLabel.text(classroom)) zamiast \(originalClassroom)"
+    }
+}
+
 struct TimetableDay: Identifiable, Codable, Hashable {
     var id: Date { date }
     let date: Date
@@ -115,7 +154,7 @@ enum AttendanceKind: String, Codable, CaseIterable {
         case .present: return "Obecność"
         case .presentCustom: return "Obecność (inne)"
         case .absent: return "Nieobecność"
-        case .absentExcused: return "Nieob. usprawiedliwiona"
+        case .absentExcused: return "Nieobecność usprawiedliwiona"
         case .belated: return "Spóźnienie"
         case .released: return "Zwolnienie"
         }
@@ -128,16 +167,21 @@ struct AttendanceItem: Identifiable, Codable, Hashable {
     let id: Int
     let kind: AttendanceKind
     let typeName: String
-    let typeShort: String
-    let colorHex: String?
     let date: Date?
     let lessonNo: Int?
     let subjectName: String?
     let semester: Int?
+
+    /// Librus's own name, unless it is an abbreviation ("Nieobecność uspr.").
+    var typeInWords: String { typeName.isEmpty || typeName.contains(".") ? kind.label : typeName }
 }
 
 struct AttendanceSummary: Codable, Hashable {
     var counts: [AttendanceKind: Int] = [:]
+
+    init(_ items: [AttendanceItem] = []) {
+        for item in items { counts[item.kind, default: 0] += 1 }
+    }
 
     var total: Int { counts.values.reduce(0, +) }
     var present: Int { (counts[.present] ?? 0) + (counts[.presentCustom] ?? 0) }
@@ -146,11 +190,20 @@ struct AttendanceSummary: Codable, Hashable {
     var belated: Int { counts[.belated] ?? 0 }
     var released: Int { counts[.released] ?? 0 }
 
-    /// Common PL-school rule: every 3 lates become one absence. The individual
-    /// entries still show as lates — only these totals and the percentage change.
+    /// Common PL-school rule: every 3 lates become one absence. Only the percentage
+    /// follows it; the counts are what Librus has in the list.
     var latesCountedAsAbsence: Int { belated / 3 }
-    /// Recorded absences plus the ones converted from lates.
-    var effectiveAbsent: Int { absent + latesCountedAsAbsence }
+
+    /// "2 nieusprawiedliwione, 1 usprawiedliwiona, 3 spóźnienia"; nil when there is nothing.
+    var absencesInWords: String? {
+        let parts = [
+            absent > 0 ? Plural.text(absent, "nieusprawiedliwiona", "nieusprawiedliwione", "nieusprawiedliwionych") : nil,
+            absentExcused > 0
+                ? Plural.text(absentExcused, "usprawiedliwiona", "usprawiedliwione", "usprawiedliwionych") : nil,
+            belated > 0 ? Plural.text(belated, "spóźnienie", "spóźnienia", "spóźnień") : nil,
+        ].compactMap { $0?.replacingOccurrences(of: " ", with: "\u{00A0}") } // a number never ends a line
+        return parts.isEmpty ? nil : parts.joined(separator: ", ")
+    }
 
     /// (present + lates that didn't tip into an absence) / everything considered.
     var attendancePercent: Double? {
@@ -233,8 +286,8 @@ enum SemesterFilter: String, CaseIterable, Identifiable {
     var label: String {
         switch self {
         case .current: return "Bieżący"
-        case .first: return "Sem. 1"
-        case .second: return "Sem. 2"
+        case .first: return "Semestr 1"
+        case .second: return "Semestr 2"
         case .all: return "Całość"
         }
     }

@@ -336,7 +336,7 @@ final class MessagesFlowTests: XCTestCase {
         NotificationManager.deliver = { routes.append(NotificationRoute(userInfo: $0.content.userInfo)) }
         let entry = TimetableEntry(id: "1", lessonNo: 1, start: "08:00", end: "08:45", subject: "Matematyka", teacher: nil,
                                    classroom: nil, originalClassroom: nil, originalDate: nil, isCancelled: true,
-                                   isSubstitution: false, note: nil)
+                                   isSubstitution: false)
 
         // Act
         await NotificationManager.notifyNewMessages([message(7)], child: "2222222u")

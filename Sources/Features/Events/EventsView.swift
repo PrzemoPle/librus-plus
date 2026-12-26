@@ -7,6 +7,12 @@ struct EventsView: View {
     @State private var search = ""
     /// Entry the dashboard sent us to — tinted for a moment after scrolling to it.
     @State private var highlightedID: Int?
+    /// What "dziś" and "jutro" in the headings refer to.
+    @State private var now = Date()
+
+    private static let dayChanged = NotificationCenter.default
+        .publisher(for: .NSCalendarDayChanged)
+        .receive(on: DispatchQueue.main)
 
     private static let highlightDuration: Duration = .seconds(2)
     /// Gives the list one layout pass before `scrollTo`, which is a no-op on a
@@ -28,22 +34,6 @@ struct EventsView: View {
         }
     }
 
-    private var grouped: [(key: String, items: [CalendarEvent])] {
-        let buckets: [String: [CalendarEvent]] = Dictionary(grouping: visible) { event in
-            event.date?.dayMonthYear ?? "Bez daty"
-        }
-        var rows: [(key: String, items: [CalendarEvent])] = []
-        for (key, items) in buckets {
-            rows.append((key: key, items: items))
-        }
-        rows.sort { lhs, rhs in
-            let l = lhs.items.first?.date ?? .distantFuture
-            let r = rhs.items.first?.date ?? .distantFuture
-            return l < r
-        }
-        return rows
-    }
-
     private var emptyMessage: String? {
         if !query.isEmpty { return "Brak wpisów pasujących do „\(query)”." }
         if repo.events.isEmpty { return nil }
@@ -63,16 +53,20 @@ struct EventsView: View {
                         message: emptyMessage)
                 }
 
-                ForEach(grouped, id: \.key) { group in
+                ForEach(EventDay.grouped(visible)) { day in
                     Section {
-                        ForEach(group.items) { ev in
+                        ForEach(day.events) { ev in
                             row(ev)
                                 .id(ev.id)
                                 .listRowBackground(highlightedID == ev.id
                                                    ? Color.accentColor.opacity(0.16) : nil)
                         }
                     } header: {
-                        Text(group.key).textCase(nil)
+                        Text(day.title(now: now))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Color.primary)
+                            .textCase(nil)
+                            .accessibilityAddTraits(.isHeader)
                     }
                 }
             }
@@ -96,32 +90,37 @@ struct EventsView: View {
             }
             .refreshable { await repo.refreshCore() }
             .task { await repo.refreshCoreIfStale() }
-            .onAppear { focusRequestedEvent(proxy) }
+            .onReceive(Self.dayChanged) { _ in now = Date() }
+            .onAppear {
+                now = Date()
+                focusRequestedEvent(proxy)
+            }
             .onChange(of: app.focusedEventID) { focusRequestedEvent(proxy) }
         }
     }
 
     private func row(_ ev: CalendarEvent) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: Theme.Space.sm) {
-                if let category = ev.category { Chip(text: category, tint: .accentColor) }
-                if let subject = ev.subject {
-                    Text(subject).font(.caption).foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 0)
+            LineOrStack {
+                if let category = ev.category { Chip(text: category) }
+                if let subject = ev.subject { Text(subject) }
+            } trailing: {
                 if let time = ev.time {
-                    Text(LibrusDate.minutesOfDay(time).map(LibrusDate.clock) ?? time)
-                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    Text(LibrusDate.minutesOfDay(time).map(LibrusDate.clock) ?? time).monospacedDigit()
                 } else if let no = ev.lessonNo {
-                    Text("lekcja \(no)").font(.caption2).foregroundStyle(.tertiary)
+                    Text("lekcja \(no)")
                 }
             }
+            .font(.footnote)
+            .foregroundStyle(.quiet)
             Text(ev.content.isEmpty ? "(bez opisu)" : ev.content).font(.callout)
             if let teacher = ev.teacher {
-                Text(teacher).font(.caption2).foregroundStyle(.tertiary)
+                Text(teacher).font(.footnote).foregroundStyle(.quiet)
             }
         }
         .padding(.vertical, 2)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Spoken.event(ev))
     }
 
     /// The Pulpit leaves an event id in `AppState`; make sure that entry is visible,

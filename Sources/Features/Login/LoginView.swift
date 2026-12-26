@@ -50,7 +50,7 @@ struct LoginView: View {
                     .font(.largeTitle.weight(.bold))
                 Text("Zaloguj się Kontem LIBRUS")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.quiet)
             }
 
             VStack(spacing: Theme.Space.md) {
@@ -87,8 +87,8 @@ struct LoginView: View {
                     } label: {
                         Image(systemName: revealPassword ? "eye.slash.fill" : "eye.fill")
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .frame(width: 24, height: 24)
+                            .foregroundStyle(.quiet)
+                            .frame(minWidth: 24, minHeight: 24)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(revealPassword ? "Ukryj hasło" : "Pokaż hasło")
@@ -117,13 +117,12 @@ struct LoginView: View {
                 Text("Zaloguj się **e‑mailem Konta LIBRUS** — tym samym co w oficjalnej apce Librus / na konto.librus.pl. Sam login szkolny (`1234567u`) tu nie zadziała.")
                 Text("Nie masz Konta LIBRUS? Załóż je na konto.librus.pl i połącz z Synergią.")
                 Link("Nie pamiętam hasła / załóż konto", destination: URL(string: "https://konto.librus.pl")!)
-                    .font(.caption.weight(.semibold))
+                    .fontWeight(.semibold)
                     .foregroundStyle(.tint)
                 Text("Nieoficjalny klient, bez związku z firmą Librus. Dane logowania trzymane są wyłącznie w Keychainie tego urządzenia.")
-                    .foregroundStyle(.tertiary)
             }
-            .font(.caption2)
-            .foregroundStyle(.secondary)
+            .font(.footnote)
+            .foregroundStyle(.quiet)
             .multilineTextAlignment(.center)
 
             Spacer(minLength: 0)
@@ -135,8 +134,8 @@ struct LoginView: View {
         HStack(spacing: Theme.Space.md) {
             Image(systemName: icon)
                 .font(.footnote)
-                .foregroundStyle(.secondary)
-                .frame(width: 20)
+                .foregroundStyle(.quiet)
+                .frame(minWidth: 20)
             content()
         }
         .padding(Theme.Space.md)

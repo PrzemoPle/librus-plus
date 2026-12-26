@@ -3,6 +3,7 @@ import SwiftUI
 /// "Do przeczytania": every child's unread messages and announcements, newest first.
 struct UnreadCard: View {
     @Environment(AppState.self) private var app
+    @ScaledMetric(relativeTo: .footnote) private var iconWidth: CGFloat = 22
     let now: Date
     let openItem: (UnreadItem) -> Void
     let openList: (MainTab) -> Void
@@ -19,7 +20,7 @@ struct UnreadCard: View {
             }
         } content: {
             if items.isEmpty {
-                Text(emptyText).font(.subheadline).foregroundStyle(.secondary)
+                Text(emptyText).font(.subheadline).foregroundStyle(.quiet)
             } else {
                 ShortList(items: items) { item in
                     Button { openItem(item) } label: { row(item) }
@@ -45,25 +46,27 @@ struct UnreadCard: View {
             Image(systemName: item.isMessage ? "envelope.fill" : "megaphone.fill")
                 .font(.footnote)
                 .foregroundStyle(.tint)
-                .frame(width: 22)
+                .frame(width: iconWidth)
                 .accessibilityLabel(item.isMessage ? "Wiadomość" : "Ogłoszenie")
-            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                Text(item.title.isEmpty ? "(bez tematu)" : item.title)
-                    .font(.callout.weight(.medium))
-                    .lineLimit(2)
-                let caption = [item.sender, FamilyNames.label(item.accounts, of: family.count)]
-                    .compactMap { $0 }.joined(separator: ", ")
-                if !caption.isEmpty {
-                    Text(caption).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+            RowOrColumn {
+                VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                    Text(item.title.isEmpty ? "(bez tematu)" : item.title)
+                        .font(.callout.weight(.medium))
+                        .lineLimit(3)
+                    let caption = [item.sender, FamilyNames.label(item.accounts, of: family.count)]
+                        .compactMap { $0 }.joined(separator: ", ")
+                    if !caption.isEmpty {
+                        Text(caption).font(.footnote).foregroundStyle(.quiet).lineLimit(2)
+                    }
                 }
-            }
-            .multilineTextAlignment(.leading)
-            Spacer(minLength: Theme.Space.sm)
-            if let date = item.date {
-                Text(UnreadItem.when(date, now: now))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .fixedSize()
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if let date = item.date {
+                    Text(UnreadItem.when(date, now: now))
+                        .font(.footnote)
+                        .foregroundStyle(.quiet)
+                        .fixedSize()
+                }
             }
         }
         .contentShape(Rectangle())

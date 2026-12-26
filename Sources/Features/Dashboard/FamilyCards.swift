@@ -54,17 +54,19 @@ struct NewGradesCard: View {
         return HStack(spacing: Theme.Space.md) {
             Pill(text: grade.raw, color: gradeColor(for: grade.value))
                 .frame(minWidth: 40)
-            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                HStack(spacing: Theme.Space.xs) {
-                    SubjectDot(subject: grade.subjectName)
-                    Text(grade.subjectName).font(.callout.weight(.medium)).lineLimit(2)
+            RowOrColumn(alignment: .center) {
+                VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                    HStack(spacing: Theme.Space.xs) {
+                        SubjectDot(subject: grade.subjectName)
+                        Text(grade.subjectName).font(.callout.weight(.medium)).lineLimit(2)
+                    }
+                    Text(caption(grade)).font(.footnote).foregroundStyle(.quiet).lineLimit(2)
                 }
-                Text(caption(grade)).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
-            }
-            .multilineTextAlignment(.leading)
-            Spacer(minLength: Theme.Space.sm)
-            if let name = FamilyNames.label([new.account], of: childCount) {
-                Text(name).font(.footnote).foregroundStyle(.secondary)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if let name = FamilyNames.label([new.account], of: childCount) {
+                    Text(name).font(.footnote).foregroundStyle(.quiet)
+                }
             }
         }
         .contentShape(Rectangle())
@@ -104,7 +106,7 @@ struct UpcomingCard: View {
     }
 
     private func row(_ upcoming: UpcomingEvent) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.sm) {
+        RowOrColumn {
             VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                 Text(upcoming.event.headline)
                     .font(.callout.weight(.medium))
@@ -113,15 +115,15 @@ struct UpcomingCard: View {
                                upcoming.event.detail(lessonNo: upcoming.event.lessonNo)]
                     .compactMap { $0 }.joined(separator: ", ")
                 if !caption.isEmpty {
-                    Text(caption).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                    Text(caption).font(.footnote).foregroundStyle(.quiet).lineLimit(2)
                 }
             }
             .multilineTextAlignment(.leading)
-            Spacer(minLength: Theme.Space.sm)
+            .frame(maxWidth: .infinity, alignment: .leading)
             if let date = upcoming.event.date {
                 Text(UpcomingEvent.when(date, now: now))
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.quiet)
                     .fixedSize()
             }
         }

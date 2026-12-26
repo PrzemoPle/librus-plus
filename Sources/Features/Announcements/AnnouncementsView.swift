@@ -34,24 +34,23 @@ struct AnnouncementsView: View {
                 NavigationLink {
                     AnnouncementDetailView(item: item)
                 } label: {
-                    HStack(alignment: .top, spacing: Theme.Space.md) {
-                        Circle()
-                            .fill(read ? Color.clear : Color.accentColor)
-                            .frame(width: 8, height: 8)
-                            .padding(.top, 6)
+                    HStack(alignment: .firstTextBaseline, spacing: Theme.Space.md) {
+                        UnreadDot(isShown: !read)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(item.subject.isEmpty ? "(bez tematu)" : item.subject)
                                 .font(.callout.weight(read ? .regular : .semibold))
-                                .lineLimit(2)
-                            HStack(spacing: Theme.Space.sm) {
+                                .lineLimit(4)
+                            LineOrStack {
                                 if let author = item.author { Text(author) }
                                 if let date = item.date { Text(date.dayMonthYear) }
                             }
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .font(.footnote)
+                            .foregroundStyle(.quiet)
                         }
                     }
                     .padding(.vertical, 2)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Spoken.announcement(item, isUnread: !read))
                 }
                 .swipeActions(edge: .leading, allowsFullSwipe: true) {
                     Button {
@@ -85,12 +84,12 @@ struct AnnouncementDetailView: View {
             VStack(alignment: .leading, spacing: Theme.Space.md) {
                 Text(item.subject.isEmpty ? "(bez tematu)" : item.subject)
                     .font(.title2.weight(.bold))
-                HStack(spacing: Theme.Space.md) {
+                LineOrStack(spacing: Theme.Space.md) {
                     if let author = item.author { Label(author, systemImage: "person.fill") }
                     if let date = item.date { Label(date.dayMonthYear, systemImage: "calendar") }
                 }
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.footnote)
+                .foregroundStyle(.quiet)
 
                 Divider().padding(.vertical, Theme.Space.xs)
 

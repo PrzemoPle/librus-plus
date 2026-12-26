@@ -3,6 +3,7 @@ import SwiftUI
 struct NotesView: View {
     @Environment(DataRepository.self) private var repo
     @State private var search = ""
+    @ScaledMetric(relativeTo: .footnote) private var iconSize: CGFloat = 28
 
     private var query: String {
         search.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -34,26 +35,27 @@ struct NotesView: View {
                     Image(systemName: icon(for: note.kind))
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(color(for: note.kind))
-                        .frame(width: 28, height: 28)
+                        .frame(width: iconSize, height: iconSize)
                         .background(color(for: note.kind).opacity(0.14), in: Circle())
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: Theme.Space.sm) {
+                    VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                        LineOrStack {
                             if let category = note.category {
-                                Text(category).font(.caption.weight(.semibold))
-                                    .foregroundStyle(color(for: note.kind))
+                                Text(category).fontWeight(.semibold).foregroundStyle(color(for: note.kind))
                             }
-                            Spacer(minLength: 0)
-                            if let date = note.date {
-                                Text(date.dayMonthYear).font(.caption).foregroundStyle(.secondary)
-                            }
+                        } trailing: {
+                            if let date = note.date { Text(date.dayMonthYear) }
                         }
+                        .font(.footnote)
+                        .foregroundStyle(.quiet)
                         Text(note.text).font(.callout)
                         if let teacher = note.teacher {
-                            Text(teacher).font(.caption2).foregroundStyle(.tertiary)
+                            Text(teacher).font(.footnote).foregroundStyle(.quiet)
                         }
                     }
                 }
                 .padding(.vertical, 2)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Spoken.note(note))
             }
         }
         .listStyle(.insetGrouped)
@@ -79,7 +81,7 @@ struct NotesView: View {
         switch kind {
         case .positive: return .positive
         case .negative: return .negative
-        case .neutral: return .secondary
+        case .neutral: return .quiet
         }
     }
 }

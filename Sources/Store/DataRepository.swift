@@ -394,7 +394,7 @@ final class DataRepository {
         names.gradeComments.update(from: await commentsT) { ($0.id, $0.text) }
         names.lessonSubjects.update(from: await lessonsT) { ($0.id, $0.subject?.id ?? -1) }
         names.attendanceTypes.update(from: await attTypesT) {
-            ($0.id, .init(name: $0.name, short: $0.short, colorHex: $0.colorRGB, kind: $0.kind))
+            ($0.id, .init(name: $0.name, kind: $0.kind))
         }
         names.noteCategories.update(from: await noteCategoriesT) { ($0.id, $0.name) }
         names.eventCategories.update(from: await eventCategoriesT) { ($0.id, $0.name) }
@@ -880,8 +880,6 @@ final class DataRepository {
             items.append(AttendanceItem(
                 id: a.id, kind: kind,
                 typeName: type?.name ?? "Nieznany",
-                typeShort: type?.short ?? "?",
-                colorHex: type?.colorHex,
                 date: LibrusDate.fromYMD(a.date),
                 lessonNo: a.lessonNo,
                 subjectName: names.subjects[names.lessonSubjects[a.lesson?.id]],
@@ -912,7 +910,7 @@ final class DataRepository {
                         id: e.id, lessonNo: e.lessonNo, start: e.start, end: e.end,
                         subject: e.subject, room: e.classroom,
                         isCancelled: e.isCancelled, isSubstitution: e.isSubstitution,
-                        roomChanged: e.roomChanged, note: e.note
+                        roomChanged: e.roomChanged
                     )
                 }
             )

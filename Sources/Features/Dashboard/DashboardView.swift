@@ -46,7 +46,7 @@ struct DashboardView: View {
                 if let note = shown.note {
                     Text(note)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.quiet)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
@@ -76,8 +76,8 @@ struct DashboardView: View {
 
                 if let lastSync {
                     Text("Zsynchronizowano \(lastSync.formattedPL("d MMM, HH:mm"))")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.footnote)
+                        .foregroundStyle(.quiet)
                         .frame(maxWidth: .infinity)
                         .padding(.top, Theme.Space.xs)
                 }
@@ -148,7 +148,7 @@ private struct DayToolbarItem: ToolbarContent {
             if isRefreshing { ProgressView() }
             Text(day.formattedPL("EEEE, d MMM"))
                 .font(.subheadline.weight(.medium))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.quiet)
                 .lineLimit(1)
                 .fixedSize()
         }

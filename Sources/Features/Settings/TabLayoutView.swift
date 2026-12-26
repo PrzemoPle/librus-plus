@@ -4,6 +4,7 @@ import SwiftUI
 /// Pulpit and Więcej. Everything else stays reachable from Więcej.
 struct TabLayoutView: View {
     @Environment(TabLayout.self) private var layout
+    @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 24
 
     var body: some View {
         List {
@@ -17,6 +18,7 @@ struct TabLayoutView: View {
                 Text("Pasek zakładek")
             } footer: {
                 Text("Pulpit i Więcej są zawsze na miejscu. Wybierając ekran, który już jest w pasku, zamieniasz je miejscami.")
+                    .foregroundStyle(.quiet)
             }
 
             Section {
@@ -53,15 +55,13 @@ struct TabLayoutView: View {
     private func fixedRow(_ tab: MainTab) -> some View {
         HStack(spacing: Theme.Space.md) {
             Image(systemName: tab.systemImage)
-                .frame(width: 24)
-                .foregroundStyle(.secondary)
+                .frame(width: iconWidth)
             Text(tab.longTitle)
             Spacer()
-            Text("stała")
-                .font(.caption)
-                .foregroundStyle(.tertiary)
+            Text("stała").font(.footnote)
         }
-        .foregroundStyle(.secondary)
+        .foregroundStyle(.quiet)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(tab.longTitle), zakładka stała")
     }
 
@@ -80,7 +80,7 @@ struct TabLayoutView: View {
         } label: {
             HStack(spacing: Theme.Space.md) {
                 Image(systemName: current.systemImage)
-                    .frame(width: 24)
+                    .frame(width: iconWidth)
                     .foregroundStyle(.tint)
                 Text("Zakładka \(slot + 2)")
             }

@@ -7,6 +7,20 @@ import XCTest
 final class ReadabilityTests: XCTestCase {
     private typealias RGB = (r: CGFloat, g: CGFloat, b: CGFloat)
 
+    /// Sheets (the simulator, lesson details) sit on a lighter dark than the tabs do.
+    private let themes: [(String, UIUserInterfaceStyle, UIUserInterfaceLevel)] = [
+        ("jasny", .light, .base), ("ciemny", .dark, .base), ("ciemny arkusz", .dark, .elevated),
+    ]
+
+    private func traits(_ style: UIUserInterfaceStyle, _ level: UIUserInterfaceLevel,
+                        _ contrast: UIAccessibilityContrast = .normal) -> UITraitCollection {
+        UITraitCollection {
+            $0.userInterfaceStyle = style
+            $0.userInterfaceLevel = level
+            $0.accessibilityContrast = contrast
+        }
+    }
+
     private func rgb(_ color: Color, _ traits: UITraitCollection) -> RGB {
         var c: RGB = (0, 0, 0)
         var alpha: CGFloat = 0
@@ -33,15 +47,8 @@ final class ReadabilityTests: XCTestCase {
             ("ocena 4", gradeColor(for: 4)), ("ocena 5", gradeColor(for: 5)), ("ocena 6", gradeColor(for: 6)),
             ("bez wartości", gradeColor(for: nil)), ("spóźnienie", attendanceColor(.belated)),
         ]
-        // Sheets (the simulator, lesson details) sit on a lighter dark than the tabs do.
-        let themes: [(String, UIUserInterfaceStyle, UIUserInterfaceLevel)] = [
-            ("jasny", .light, .base), ("ciemny", .dark, .base), ("ciemny arkusz", .dark, .elevated),
-        ]
         for (theme, style, level) in themes {
-            let traits = UITraitCollection {
-                $0.userInterfaceStyle = style
-                $0.userInterfaceLevel = level
-            }
+            let traits = traits(style, level)
             let card = rgb(.appSurface, traits), label = rgb(.onStrongFill, traits)
             for (name, colour) in colours {
                 let fill = rgb(colour, traits)
@@ -51,6 +58,25 @@ final class ReadabilityTests: XCTestCase {
                     contrast(fill, mix(fill, 0.14, over: card)), 4.5, "\(name), \(theme): kolor na swoim tle")
             }
         }
+    }
+
+    func testSupportingTextIsReadable() {
+        for (theme, style, level) in themes {
+            let traits = traits(style, level)
+            let card = rgb(.appSurface, traits), label = rgb(.quiet, traits)
+            // The grey behind the cards: section headings, footers, "Zsynchronizowano…".
+            let screen: RGB = style == .light ? (0.949, 0.949, 0.969) : (level == .base ? (0, 0, 0) : (0.110, 0.110, 0.118))
+            XCTAssertGreaterThanOrEqual(contrast(label, card), 4.5, "\(theme): na karcie")
+            XCTAssertGreaterThanOrEqual(contrast(label, screen), 4.5, "\(theme): na tle ekranu")
+            // More contrast asked for in the system settings is more contrast here.
+            let stronger = rgb(.quiet, self.traits(style, level, .high))
+            XCTAssertGreaterThanOrEqual(contrast(stronger, card), 7, "\(theme): zwiększony kontrast")
+        }
+    }
+
+    func testAnExcusedAbsenceIsNotAWarning() {
+        XCTAssertEqual(attendanceColor(.absentExcused), .quiet)
+        XCTAssertNotEqual(attendanceColor(.absent), .quiet)
     }
 
     func testNumbersUseADecimalComma() {

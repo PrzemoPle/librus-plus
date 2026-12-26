@@ -45,8 +45,8 @@ enum TimetableMapper {
             originalDate: moved ? orgDate : nil,
             isCancelled: l.isCancelled,
             isSubstitution: l.isSubstitution,
-            note: note(for: l, movedFrom: moved ? orgDate : nil),
-            originalSubject: l.isSubstitution ? replacedSubject(of: l) : nil
+            originalSubject: l.isSubstitution ? replacedSubject(of: l) : nil,
+            originalTeacher: l.isSubstitution ? replacedTeacher(of: l) : nil
         )
     }
 
@@ -56,19 +56,10 @@ enum TimetableMapper {
         return name
     }
 
-    private static func note(for l: RawLesson, movedFrom orgDate: Date?) -> String? {
-        if l.isCancelled { return "Lekcja odwołana" }
-        guard l.isSubstitution else { return nil }
-
-        var parts = [orgDate == nil ? "Zastępstwo" : "Przeniesiona"]
-        if let orgDate {
-            parts.append("(było: \(orgDate.weekdayName.capitalized) \(orgDate.dayMonthShort))")
-        }
-        if let orgName = replacedSubject(of: l) {
-            parts.append(orgDate == nil ? "(było: \(orgName))" : "— \(orgName)")
-        }
-        if let orgTeacher = l.orgTeacher?.displayName { parts.append(orgTeacher) }
-        return parts.joined(separator: " ")
+    /// Name of the planned teacher when someone else takes the lesson.
+    private static func replacedTeacher(of l: RawLesson) -> String? {
+        guard let name = l.orgTeacher?.displayName, !name.isEmpty, name != l.teacher?.displayName else { return nil }
+        return name
     }
 
     /// Librus usually inlines `Classroom.Name`, but some schools return only

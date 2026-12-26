@@ -53,6 +53,7 @@ struct SubjectColorsView: View {
                     }
                 } footer: {
                     Text("Kolor pokazuje się w planie lekcji, na pulpicie i przy ocenach. Przedmiot bez koloru wygląda tak jak dotąd. Kolory są wspólne dla obojga dzieci i zapisane tylko na tym telefonie.")
+                        .foregroundStyle(.quiet)
                 }
             }
 
@@ -93,7 +94,7 @@ struct SubjectColorsView: View {
             Spacer()
             Text(current?.label ?? "Brak")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.quiet)
             Image(systemName: "chevron.right")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.tertiary)
@@ -109,58 +110,61 @@ struct SubjectColorsView: View {
 private struct PalettePickerSheet: View {
     @Environment(SubjectColors.self) private var colors
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     let subject: String
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: Theme.Space.md), count: 4)
+    private var columns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: Theme.Space.md), count: typeSize.isAccessibilitySize ? 2 : 4)
+    }
 
     var body: some View {
         let current = colors.palette(for: subject)
         NavigationStack {
-            VStack(spacing: Theme.Space.xl) {
-                LazyVGrid(columns: columns, spacing: Theme.Space.lg) {
-                    ForEach(SubjectPalette.allCases) { palette in
-                        Button {
-                            Haptics.selection()
-                            colors.set(palette, for: subject)
-                            dismiss()
-                        } label: {
-                            VStack(spacing: Theme.Space.xs) {
-                                ZStack {
-                                    Circle().fill(palette.color).frame(width: 44, height: 44)
-                                    if palette == current {
-                                        Image(systemName: "checkmark")
-                                            .font(.headline.weight(.bold))
-                                            .foregroundStyle(.white)
+            ScrollView {
+                VStack(spacing: Theme.Space.xl) {
+                    LazyVGrid(columns: columns, spacing: Theme.Space.lg) {
+                        ForEach(SubjectPalette.allCases) { palette in
+                            Button {
+                                Haptics.selection()
+                                colors.set(palette, for: subject)
+                                dismiss()
+                            } label: {
+                                VStack(spacing: Theme.Space.xs) {
+                                    ZStack {
+                                        Circle().fill(palette.color).frame(width: 44, height: 44)
+                                        if palette == current {
+                                            Image(systemName: "checkmark")
+                                                .font(.headline.weight(.bold))
+                                                .foregroundStyle(.white)
+                                        }
                                     }
+                                    Text(palette.label)
+                                        .font(.footnote)
+                                        .foregroundStyle(.quiet)
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.8)
                                 }
-                                Text(palette.label)
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.8)
                             }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(palette.label)
+                            .accessibilityAddTraits(palette == current ? .isSelected : [])
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(palette.label)
-                        .accessibilityAddTraits(palette == current ? .isSelected : [])
                     }
-                }
 
-                Button {
-                    Haptics.selection()
-                    colors.set(nil, for: subject)
-                    dismiss()
-                } label: {
-                    Label("Bez koloru", systemImage: "circle.slash")
-                        .frame(maxWidth: .infinity)
+                    Button {
+                        Haptics.selection()
+                        colors.set(nil, for: subject)
+                        dismiss()
+                    } label: {
+                        Label("Bez koloru", systemImage: "circle.slash")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+                    .disabled(current == nil)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
-                .disabled(current == nil)
-
-                Spacer(minLength: 0)
+                .padding(Theme.Space.xl)
             }
-            .padding(Theme.Space.xl)
             .screenBackground()
             .navigationTitle(subject)
             .navigationBarTitleDisplayMode(.inline)

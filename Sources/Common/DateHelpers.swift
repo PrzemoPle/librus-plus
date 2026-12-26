@@ -149,4 +149,9 @@ extension Date {
     var dayMonthShort: String { formattedPL("d MMM") }
     var weekdayName: String { formattedPL("EEEE") }
     var dayMonthYear: String { formattedPL("d MMMM yyyy") }
+
+    /// "16 grudnia"; the year only when it is not the current one.
+    func dayMonth(now: Date) -> String {
+        LibrusDate.calendar.isDate(self, equalTo: now, toGranularity: .year) ? formattedPL("d MMMM") : dayMonthYear
+    }
 }

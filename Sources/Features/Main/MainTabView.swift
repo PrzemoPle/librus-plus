@@ -98,12 +98,14 @@ private struct MoreTab: View {
 struct MoreView: View {
     @Environment(DataRepository.self) private var repo
     @Environment(TabLayout.self) private var layout
+    @ScaledMetric(relativeTo: .footnote) private var iconSize: CGFloat = 28
 
     var body: some View {
         List {
             Section {
                 ForEach(layout.inMore) { tab in
-                    row(tab.longTitle, tab.systemImage, tab.tint, badge: badge(for: tab)) {
+                    row(tab.longTitle, tab.systemImage, tab.tint, badge: badge(for: tab),
+                        badgeName: tab == .grades ? "nowe" : "nieprzeczytane") {
                         TabRoot(tab: tab)
                     }
                 }
@@ -131,7 +133,7 @@ struct MoreView: View {
 
     @ViewBuilder
     private func row<Destination: View>(
-        _ title: String, _ icon: String, _ tint: Color, badge: Int = 0,
+        _ title: String, _ icon: String, _ tint: Color, badge: Int = 0, badgeName: String = "",
         @ViewBuilder destination: () -> Destination
     ) -> some View {
         NavigationLink {
@@ -141,14 +143,16 @@ struct MoreView: View {
                 Image(systemName: icon)
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.white)
-                    .frame(width: 28, height: 28)
+                    .frame(width: iconSize, height: iconSize)
                     .background(tint.gradient, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .accessibilityHidden(true)
                 Text(title)
                 Spacer()
                 if badge > 0 {
                     Text("\(badge)")
                         .font(.footnote.weight(.medium))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.quiet)
+                        .accessibilityLabel("\(badgeName): \(badge)")
                 }
             }
         }

@@ -40,8 +40,6 @@ struct Lookups: Codable, Equatable {
 
     struct AttendanceType: Codable, Equatable {
         var name: String
-        var short: String
-        var colorHex: String?
         var kind: AttendanceKind
     }
 

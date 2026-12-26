@@ -95,7 +95,7 @@ enum BackgroundRefresh {
     // MARK: - Grades
 
     /// Fetch grades and notify about the ones neither opened nor announced yet. The
-    /// "NOWE" badge stays: it goes away when the user looks at the grades.
+    /// "nowa" badge stays: it goes away when the user looks at the grades.
     static func runGradeCheck(session: LibrusSession, account: AccountSummary, label: String?) async {
         let seen = SeenStores(account: account.login)
         guard UserDefaults.standard.bool(forKey: Keys.grades), seen.grades.hasBaseline else { return }

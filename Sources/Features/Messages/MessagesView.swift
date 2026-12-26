@@ -115,7 +115,7 @@ struct MessagesView: View {
                 Image(systemName: "square.and.pencil").foregroundStyle(.tint)
                 VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                     Text("Niewysłana wiadomość").font(.callout.weight(.semibold))
-                    Text(draft.title).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                    Text(draft.title).font(.footnote).foregroundStyle(.quiet).lineLimit(2)
                 }
             }
             .contentShape(Rectangle())
@@ -145,40 +145,35 @@ private struct MessageRow: View {
     let hasDraft: Bool
 
     var body: some View {
-        HStack(alignment: .top, spacing: Theme.Space.md) {
-            Circle()
-                .fill(isUnread ? Color.accentColor : Color.clear)
-                .frame(width: 8, height: 8)
-                .padding(.top, 6)
+        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.md) {
+            UnreadDot(isShown: isUnread)
             VStack(alignment: .leading, spacing: 3) {
-                HStack {
+                LineOrStack {
                     Text(message.correspondent)
                         .font(.callout.weight(isUnread ? .semibold : .regular))
-                        .lineLimit(1)
-                    Spacer(minLength: Theme.Space.sm)
-                    if message.hasAttachments {
-                        Image(systemName: "paperclip")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .accessibilityLabel("Ma załącznik")
+                } trailing: {
+                    HStack(alignment: .firstTextBaseline, spacing: Theme.Space.sm) {
+                        if message.hasAttachments { Image(systemName: "paperclip") }
+                        if let date = message.sentDate { Text(date.dayMonthShort) }
                     }
-                    if let date = message.sentDate {
-                        Text(date.dayMonthShort).font(.caption).foregroundStyle(.secondary)
-                    }
+                    .font(.footnote)
+                    .foregroundStyle(.quiet)
                 }
                 Text(message.subject.isEmpty ? "(bez tematu)" : message.subject)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
+                    .foregroundStyle(.quiet)
+                    .lineLimit(4)
                 if hasDraft {
                     // One text, because a list lays the icon of a `Label` out in a column.
                     Text("\(Image(systemName: "square.and.pencil")) Niewysłana odpowiedź")
-                        .font(.caption)
+                        .font(.footnote)
                         .foregroundStyle(.tint)
                 }
             }
         }
         .padding(.vertical, 2)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Spoken.message(message, isUnread: isUnread, hasDraft: hasDraft))
     }
 }
 
@@ -193,7 +188,7 @@ private struct OlderMessagesSection: View {
             if repo.foldersLoadingOlder.contains(folder) {
                 HStack(spacing: Theme.Space.md) {
                     ProgressView()
-                    Text("Wczytywanie starszych…").foregroundStyle(.secondary)
+                    Text("Wczytywanie starszych…").foregroundStyle(.quiet)
                 }
             } else if let error = repo.olderMessagesErrors[folder] {
                 ErrorBanner(message: error) { load() }.bareRow()
@@ -201,7 +196,9 @@ private struct OlderMessagesSection: View {
                 Button("Pokaż starsze") { load() }
             }
         } footer: {
-            if isSearching { Text("Przeszukane są tylko wiadomości wczytane do tej pory.") }
+            if isSearching {
+                Text("Przeszukane są tylko wiadomości wczytane do tej pory.").foregroundStyle(.quiet)
+            }
         }
     }
 

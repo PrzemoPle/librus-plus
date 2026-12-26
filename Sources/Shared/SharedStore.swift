@@ -50,7 +50,6 @@ enum SharedStore {
             var isCancelled: Bool
             var isSubstitution: Bool
             var roomChanged: Bool
-            var note: String?
         }
         struct Day: Codable, Identifiable, Hashable {
             var id: Date { date }

@@ -70,9 +70,7 @@ struct DayNote: Identifiable, Equatable {
         } else {
             return nil
         }
-        if !entry.isCancelled, entry.roomChanged, let room = entry.classroom, let was = entry.originalClassroom {
-            details.append("\(RoomLabel.text(room)) zamiast \(was)")
-        }
+        if !entry.isCancelled, entry.roomChanged, let room = entry.roomText { details.append(room) }
         return DayNote(id: "lesson-\(entry.id)", kind: kind, title: "\(label): \(entry.subject)",
                        detail: details.joined(separator: ", "), eventID: nil,
                        start: entry.startMinutes, end: entry.endMinutes)

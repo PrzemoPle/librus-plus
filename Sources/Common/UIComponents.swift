@@ -56,7 +56,8 @@ struct SectionCard<Content: View>: View {
                     }
                     Text(title)
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.quiet)
+                        .accessibilityAddTraits(.isHeader)
                     Spacer(minLength: 0)
                     trailing
                 }
@@ -89,32 +90,94 @@ struct Pill: View {
     }
 }
 
-/// Marks a grade the user hasn't opened yet.
-struct NewBadge: View {
+/// One word that says why a row stands out: "dziś", "teraz", "nowa".
+struct TintBadge: View {
+    let text: String
+
+    init(_ text: String) { self.text = text }
+
     var body: some View {
-        Text("NOWE")
-            .font(.system(size: 9, weight: .heavy))
+        Text(text)
+            .font(.caption.weight(.bold))
             .foregroundStyle(Color.onStrongFill)
-            .padding(.horizontal, 5).padding(.vertical, 1.5)
+            .padding(.horizontal, Theme.Space.sm).padding(.vertical, 2)
             .background(.tint, in: Capsule())
+            .fixedSize()
     }
 }
 
-/// Subtle chip for secondary metadata (weight, room, category…).
+/// What kind of entry a row is ("Sprawdzian").
 struct Chip: View {
     let text: String
-    var systemImage: String?
-    var tint: Color = .secondary
 
     var body: some View {
-        HStack(spacing: 3) {
-            if let systemImage { Image(systemName: systemImage).font(.caption2) }
-            Text(text).font(.caption)
+        Text(text)
+            .font(.footnote.weight(.medium))
+            .foregroundStyle(Color.primary)
+            .padding(.horizontal, Theme.Space.sm)
+            .padding(.vertical, 2)
+            .background(Color.appFill, in: Capsule())
+    }
+}
+
+/// The dot of an unread row, level with the row's first line. Keeps its place when hidden.
+struct UnreadDot: View {
+    let isShown: Bool
+
+    @ScaledMetric(relativeTo: .callout) private var size: CGFloat = 8
+
+    var body: some View {
+        Circle()
+            .fill(isShown ? Color.accentColor : Color.clear)
+            .frame(width: size, height: size)
+            .alignmentGuide(.firstTextBaseline) { $0[.bottom] + size / 6 }
+    }
+}
+
+// MARK: - Layout
+
+/// A row, or a column in the accessibility type sizes, where nothing fits side by side.
+struct RowOrColumn<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    var alignment: VerticalAlignment = .firstTextBaseline
+    var spacing: CGFloat = Theme.Space.sm
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: spacing))
+            : AnyLayout(HStackLayout(alignment: alignment, spacing: spacing))
+        layout { content }
+    }
+}
+
+/// Side by side while everything fits in one line, otherwise one under the other: a
+/// long name and very large type get the width they need instead of being cut.
+struct LineOrStack<Leading: View, Trailing: View>: View {
+    let spacing: CGFloat
+    let leading: Leading
+    let trailing: Trailing
+
+    init(spacing: CGFloat = Theme.Space.sm, @ViewBuilder leading: () -> Leading,
+         @ViewBuilder trailing: () -> Trailing = { EmptyView() }) {
+        self.spacing = spacing
+        self.leading = leading()
+        self.trailing = trailing()
+    }
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: spacing) {
+                leading
+                Spacer(minLength: 0)
+                trailing
+            }
+            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                leading
+                trailing
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .foregroundStyle(tint)
-        .padding(.horizontal, Theme.Space.sm)
-        .padding(.vertical, 2)
-        .background(Color.appFill, in: Capsule())
     }
 }
 
@@ -139,17 +202,22 @@ struct StatTile: View {
                 .foregroundStyle(color)
                 .contentTransition(.numericText())
             Text(label)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+                .font(.footnote)
+                .foregroundStyle(.quiet)
                 .multilineTextAlignment(.center)
         }
-        .frame(maxWidth: .infinity)
+        .padding(.horizontal, Theme.Space.sm)
         .padding(.vertical, Theme.Space.lg)
+        // As tall as its neighbour, whichever label takes more lines.
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.appSurface, in: RoundedRectangle(cornerRadius: Theme.Radius.md, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: Theme.Radius.md, style: .continuous)
                 .strokeBorder(Color.appHairline.opacity(0.5), lineWidth: 0.5)
         )
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityValue(value)
     }
 }
 
@@ -160,11 +228,12 @@ struct KeyValueRow: View {
     let value: String
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(key).foregroundStyle(.secondary)
-            Spacer(minLength: Theme.Space.lg)
-            Text(value).multilineTextAlignment(.trailing)
+        LineOrStack {
+            Text(key).foregroundStyle(.quiet)
+        } trailing: {
+            Text(value)
         }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -179,7 +248,7 @@ struct EmptyStateView: View {
         ContentUnavailableView {
             Label(title, systemImage: systemImage)
         } description: {
-            if let message { Text(message) }
+            if let message { Text(message).foregroundStyle(.quiet) }
         }
     }
 }
@@ -197,7 +266,7 @@ struct EmptyListView: View {
         case .checking:
             HStack(spacing: Theme.Space.md) {
                 ProgressView()
-                Text("Wczytywanie…").foregroundStyle(.secondary)
+                Text("Wczytywanie…").foregroundStyle(.quiet)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, Theme.Space.xl)
@@ -268,18 +337,6 @@ struct SemesterPicker: View {
 }
 
 // MARK: - Misc helpers
-
-extension Color {
-    /// "RRGGBB" hex from the Librus API (no leading #).
-    init?(librusHex hex: String?) {
-        guard let hex, hex.count == 6, let value = Int(hex, radix: 16) else { return nil }
-        self.init(
-            red: Double((value >> 16) & 0xFF) / 255,
-            green: Double((value >> 8) & 0xFF) / 255,
-            blue: Double(value & 0xFF) / 255
-        )
-    }
-}
 
 extension View {
     /// Standard screen scaffold: grouped background + comfortable content insets.

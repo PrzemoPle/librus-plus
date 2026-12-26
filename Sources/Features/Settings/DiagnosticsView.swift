@@ -28,6 +28,7 @@ struct DiagnosticsView: View {
                 .disabled(running)
             } footer: {
                 Text("Sprawdza każdy endpoint Librusa osobno. Skopiuj raport i wyślij go, jeśli coś nie działa.")
+                    .foregroundStyle(.quiet)
             }
 
             Section {
@@ -44,6 +45,7 @@ struct DiagnosticsView: View {
                 .disabled(dumpingTimetable)
             } footer: {
                 Text("Pełna, niesformatowana odpowiedź Librusa dla ubiegłego, tego i przyszłego tygodnia — przydatne przy zgłaszaniu błędów planu lekcji (np. przeniesień). Zawiera imiona i nazwiska nauczycieli.")
+                    .foregroundStyle(.quiet)
             }
 
             Section {
@@ -60,6 +62,7 @@ struct DiagnosticsView: View {
                 .disabled(dumpingInbox)
             } footer: {
                 Text("Strona skrzynki odbiorczej dokładnie tak, jak wysyła ją Synergia — przydatne, gdy jakaś wiadomość ma złą datę, nadawcę albo temat. Zawiera nazwiska nadawców i tematy wiadomości.")
+                    .foregroundStyle(.quiet)
             }
 
             if !results.isEmpty {
@@ -72,8 +75,8 @@ struct DiagnosticsView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(r.name).font(.callout.weight(.medium))
                                 Text(r.detail)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .font(.footnote)
+                                    .foregroundStyle(.quiet)
                                     .textSelection(.enabled)
                             }
                         }

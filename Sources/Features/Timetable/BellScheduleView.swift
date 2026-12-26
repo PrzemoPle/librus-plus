@@ -2,6 +2,7 @@ import SwiftUI
 
 struct BellScheduleView: View {
     @Environment(DataRepository.self) private var repo
+    @ScaledMetric(relativeTo: .headline) private var numberWidth: CGFloat = 26
 
     private var nowMinutes: Int { LibrusDate.nowMinutesOfDay }
 
@@ -15,7 +16,7 @@ struct BellScheduleView: View {
                 } else {
                     if let school = repo.schoolName, !school.isEmpty {
                         Text(school)
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.footnote).foregroundStyle(.quiet)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     Card(padding: Theme.Space.md) {
@@ -25,7 +26,7 @@ struct BellScheduleView: View {
                                 ForEach(Array(repo.bellSchedule.enumerated()), id: \.element.id) { idx, period in
                                     periodRow(period)
                                     if idx < repo.bellSchedule.count - 1 {
-                                        Divider().padding(.leading, 40).opacity(0.4)
+                                        Divider().padding(.leading, numberWidth + Theme.Space.md).opacity(0.4)
                                     }
                                 }
                             }
@@ -47,25 +48,23 @@ struct BellScheduleView: View {
             Text("\(p.number)")
                 .font(.headline.weight(.bold))
                 .fontDesign(.rounded)
-                .frame(width: 26)
-                .foregroundStyle(now ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.secondary))
+                .frame(width: numberWidth)
+                .foregroundStyle(now ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.quiet))
             VStack(alignment: .leading, spacing: 1) {
-                Text("\(p.start) – \(p.end)")
-                    .font(.callout.monospacedDigit())
-                    .fontWeight(now ? .semibold : .regular)
-                if let len = length(p) {
-                    Text("\(len) min").font(.caption2).foregroundStyle(.tertiary)
+                LineOrStack {
+                    Text("\(p.start) – \(p.end)")
+                        .font(.callout.monospacedDigit())
+                        .fontWeight(now ? .semibold : .regular)
+                } trailing: {
+                    if now { TintBadge("teraz") }
                 }
-            }
-            Spacer()
-            if now {
-                Text("teraz")
-                    .font(.caption2.weight(.bold)).foregroundStyle(.white)
-                    .padding(.horizontal, Theme.Space.sm).padding(.vertical, 2)
-                    .background(.tint, in: Capsule())
+                if let len = length(p) {
+                    Text("\(len) min").font(.footnote).foregroundStyle(.quiet)
+                }
             }
         }
         .padding(.vertical, Theme.Space.sm)
+        .accessibilityElement(children: .combine)
     }
 
     private func isNow(_ p: BellPeriod) -> Bool {

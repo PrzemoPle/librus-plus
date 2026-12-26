@@ -90,30 +90,7 @@ struct GradesView: View {
                         }
                     }
                 } header: {
-                    HStack(spacing: Theme.Space.sm) {
-                        SubjectDot(subject: subject.subjectName)
-                        Text(subject.subjectName)
-                        Spacer(minLength: Theme.Space.sm)
-                        if let avg = subject.average(filter, current: current) {
-                            Text(GradeMath.format(avg))
-                                .fontDesign(.rounded)
-                                .foregroundStyle(gradeColor(for: avg))
-                        }
-                        Button {
-                            Haptics.tap()
-                            simulatorSubject = subject
-                        } label: {
-                            Image(systemName: "function")
-                                .font(.caption.weight(.bold))
-                                .foregroundStyle(.tint)
-                                .padding(.horizontal, Theme.Space.sm)
-                                .padding(.vertical, 3)
-                                .background(Color.appFill, in: Capsule())
-                        }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel("Symulator średniej — \(subject.subjectName)")
-                    }
-                    .textCase(nil)
+                    header(of: subject)
                 }
             }
         }
@@ -132,6 +109,42 @@ struct GradesView: View {
         }
         .animation(Theme.Motion.quick, value: filter)
     }
+
+    private func header(of subject: SubjectGrades) -> some View {
+        LineOrStack {
+            HStack(spacing: Theme.Space.sm) {
+                SubjectDot(subject: subject.subjectName)
+                Text(subject.subjectName)
+                    .foregroundStyle(Color.primary)
+                    .accessibilityAddTraits(.isHeader)
+            }
+        } trailing: {
+            HStack(spacing: Theme.Space.md) {
+                if let avg = subject.average(filter, current: current) {
+                    Text(GradeMath.format(avg))
+                        .fontDesign(.rounded)
+                        .foregroundStyle(gradeColor(for: avg))
+                        .accessibilityLabel("Średnia \(GradeMath.format(avg))")
+                }
+                Button {
+                    Haptics.tap()
+                    simulatorSubject = subject
+                } label: {
+                    Text("Symulator")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tint)
+                        .padding(.horizontal, Theme.Space.md)
+                        .padding(.vertical, Theme.Space.xs)
+                        .background(Color.appSurface, in: Capsule())
+                        .contentShape(Rectangle().inset(by: -Theme.Space.sm)) // easier to hit
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Symulator średniej, \(subject.subjectName)")
+            }
+        }
+        .font(.subheadline.weight(.semibold))
+        .textCase(nil)
+    }
 }
 
 struct GradeRow: View {
@@ -143,18 +156,16 @@ struct GradeRow: View {
             Pill(text: grade.raw, color: gradeColor(for: grade.value))
                 .frame(minWidth: 42)
             VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: Theme.Space.sm) {
+                LineOrStack {
                     Text(grade.categoryName.isEmpty ? Self.label(for: grade.kind) : grade.categoryName)
                         .font(.callout)
-                        .lineLimit(1)
-                    if isNew { NewBadge() }
+                    if isNew { TintBadge("nowa") }
                 }
-                HStack(spacing: Theme.Space.sm) {
-                    if grade.weight > 0 { Text("waga \(GradeMath.formatShort(grade.weight))") }
-                    if let date = grade.date { Text(date.dayMonthShort) }
+                let caption = [grade.weight > 0 ? "waga \(GradeMath.formatShort(grade.weight))" : nil,
+                               grade.date?.dayMonthShort].compactMap { $0 }
+                if !caption.isEmpty {
+                    Text(caption.joined(separator: ", ")).font(.footnote).foregroundStyle(.quiet)
                 }
-                .font(.caption)
-                .foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
         }
@@ -192,7 +203,7 @@ struct GradeDetailView: View {
         List {
             Section {
                 HStack {
-                    Text("Ocena").foregroundStyle(.secondary)
+                    Text("Ocena").foregroundStyle(.quiet)
                     Spacer()
                     Pill(text: grade.raw, color: gradeColor(for: grade.value))
                         .scaleEffect(1.15)

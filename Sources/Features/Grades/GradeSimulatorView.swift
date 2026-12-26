@@ -27,7 +27,7 @@ struct GradeSimulatorView: View {
                     resultRow(title: "Średnia po zmianach", value: projected, prominent: true)
                     if let delta, abs(delta) >= 0.005 {
                         HStack {
-                            Text("Zmiana").foregroundStyle(.secondary)
+                            Text("Zmiana").foregroundStyle(.quiet)
                             Spacer()
                             Text(GradeMath.formatDelta(delta))
                                 .font(.subheadline.weight(.semibold))
@@ -44,7 +44,7 @@ struct GradeSimulatorView: View {
                             Spacer()
                             Text(GradeMath.format(newValue))
                                 .fontDesign(.rounded)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.quiet)
                         }
                     }
                     Stepper(value: $newWeight, in: 1...10, step: 1) {
@@ -53,7 +53,7 @@ struct GradeSimulatorView: View {
                             Spacer()
                             Text(GradeMath.formatShort(newWeight))
                                 .fontDesign(.rounded)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.quiet)
                         }
                     }
                     Button {
@@ -70,7 +70,7 @@ struct GradeSimulatorView: View {
                             HStack(spacing: Theme.Space.md) {
                                 Pill(text: GradeMath.format(h.value), color: gradeColor(for: h.value))
                                 Text("waga \(GradeMath.formatShort(h.weight))")
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .font(.footnote).foregroundStyle(.quiet)
                                 Spacer()
                             }
                         }
@@ -96,7 +96,7 @@ struct GradeSimulatorView: View {
                 } header: {
                     Text("Ile potrzebuję?").textCase(nil)
                 } footer: {
-                    Text("Przy jednej ocenie o wadze \(GradeMath.formatShort(newWeight)).")
+                    Text("Przy jednej ocenie o wadze \(GradeMath.formatShort(newWeight)).").foregroundStyle(.quiet)
                 }
             }
             .listStyle(.insetGrouped)
@@ -114,7 +114,7 @@ struct GradeSimulatorView: View {
 
     private func resultRow(title: String, value: Double?, prominent: Bool) -> some View {
         HStack {
-            Text(title).foregroundStyle(.secondary)
+            Text(title).foregroundStyle(.quiet)
             Spacer()
             Text(GradeMath.format(value))
                 .font(prominent ? .title3.weight(.bold) : .body.weight(.medium))

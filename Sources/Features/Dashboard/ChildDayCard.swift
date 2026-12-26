@@ -52,7 +52,7 @@ struct ChildDayCard: View {
                 .foregroundStyle(Color.warning)
         } else if notes.isEmpty, lessons.hours != nil, lessons.headline != .finished {
             // Only for a plan known to be fresh.
-            NoteLine(systemImage: "checkmark", tint: .secondary, title: "Bez zmian w planie", isQuiet: true)
+            NoteLine(systemImage: "checkmark", tint: .quiet, title: "Bez zmian w planie", isQuiet: true)
         }
     }
 
@@ -61,21 +61,10 @@ struct ChildDayCard: View {
     ) -> some View {
         Button { open(.plan(day: day)) } label: {
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                // Side by side while it fits, one under the other in large type.
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .firstTextBaseline, spacing: Theme.Space.md) {
-                        name
-                        Spacer(minLength: Theme.Space.sm)
-                        hoursLabel(hours)
-                    }
-                    VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                        name
-                        hoursLabel(hours)
-                    }
-                }
+                LineOrStack(spacing: Theme.Space.md) { name } trailing: { hoursLabel(hours) }
                 summary()
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.quiet)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -90,7 +79,7 @@ struct ChildDayCard: View {
         HStack(alignment: .firstTextBaseline, spacing: Theme.Space.sm) {
             Text(repo.account.shortName).font(.headline)
             if let className = repo.schoolYear.className {
-                Text(className).font(.subheadline).foregroundStyle(.secondary)
+                Text(className).font(.subheadline).foregroundStyle(.quiet)
             }
         }
         .lineLimit(1)
@@ -124,7 +113,7 @@ struct ChildDayCard: View {
         VStack(alignment: .leading, spacing: Theme.Space.sm) {
             Text(error)
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.quiet)
                 .fixedSize(horizontal: false, vertical: true)
             Button("Spróbuj ponownie") {
                 Task { await repo.loadTimetable(weekStart: LibrusDate.weekStart(of: day)) }
@@ -157,7 +146,7 @@ private struct NoteLine: View {
                     .font(isQuiet ? .subheadline : .callout.weight(.semibold))
                     .foregroundStyle(tint)
                 if let detail {
-                    Text(detail).font(.footnote).foregroundStyle(.secondary).lineLimit(3)
+                    Text(detail).font(.footnote).foregroundStyle(.quiet).lineLimit(3)
                 }
             }
             .multilineTextAlignment(.leading)

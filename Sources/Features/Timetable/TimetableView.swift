@@ -4,6 +4,9 @@ import Foundation
 struct TimetableView: View {
     @Environment(DataRepository.self) private var repo
     @Environment(AppState.self) private var app
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// Column with the lesson number and hours.
+    @ScaledMetric(relativeTo: .footnote) private var timeWidth: CGFloat = 46
 
     /// Kept in `AppState` so the same week stays on screen when switching children.
     private var weekStart: Date { app.timetableWeekStart }
@@ -123,7 +126,7 @@ struct TimetableView: View {
                 Text("\(weekStart.dayMonthShort) – \(LibrusDate.addDays(6, to: weekStart).dayMonthShort)")
                     .font(.subheadline.weight(.semibold))
                 if isCurrentWeek {
-                    Text("bieżący tydzień").font(.caption2).foregroundStyle(.secondary)
+                    Text("bieżący tydzień").font(.footnote).foregroundStyle(.quiet)
                 }
             }
             Spacer()
@@ -153,23 +156,19 @@ struct TimetableView: View {
         let isToday = LibrusDate.isSameDay(day.date, Date())
         return Card(padding: Theme.Space.md) {
             VStack(alignment: .leading, spacing: Theme.Space.sm) {
-                HStack(spacing: Theme.Space.sm) {
+                LineOrStack {
                     Text(day.date.weekdayName.capitalized)
                         .font(.subheadline.weight(.semibold))
                     Text(day.date.dayMonthShort)
-                        .font(.caption).foregroundStyle(.secondary)
-                    Spacer()
-                    if isToday {
-                        Text("dziś")
-                            .font(.caption2.weight(.bold))
-                            .foregroundStyle(Color.onStrongFill)
-                            .padding(.horizontal, Theme.Space.sm).padding(.vertical, 2)
-                            .background(.tint, in: Capsule())
-                    }
+                        .font(.footnote).foregroundStyle(.quiet)
+                } trailing: {
+                    if isToday { TintBadge("dziś") }
                 }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
 
                 if day.entries.isEmpty {
-                    Text("Brak lekcji").font(.subheadline).foregroundStyle(.secondary)
+                    Text("Brak lekcji").font(.subheadline).foregroundStyle(.quiet)
                         .padding(.vertical, Theme.Space.xs)
                 } else {
                     VStack(spacing: 0) {
@@ -178,12 +177,15 @@ struct TimetableView: View {
                                 Haptics.tap()
                                 selection = LessonSelection(entry: entry, date: day.date)
                             } label: {
-                                LessonRow(entry: entry, highlight: isToday && entry.isOngoing())
+                                LessonRow(entry: entry, timeWidth: timeWidth,
+                                          highlight: isToday && entry.isOngoing())
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             if idx < day.entries.count - 1 {
-                                Divider().padding(.leading, 58).opacity(0.4)
+                                Divider()
+                                    .padding(.leading, typeSize.isAccessibilitySize ? 0 : timeWidth + Theme.Space.md)
+                                    .opacity(0.4)
                             }
                         }
                     }
@@ -205,7 +207,9 @@ struct TimetableView: View {
 
 struct LessonRow: View {
     @Environment(SubjectColors.self) private var subjectColors
+    @Environment(\.dynamicTypeSize) private var typeSize
     let entry: TimetableEntry
+    let timeWidth: CGFloat
     var highlight: Bool = false
 
     /// Optional user-picked colour; the ongoing lesson keeps the accent.
@@ -214,89 +218,117 @@ struct LessonRow: View {
     }
 
     var body: some View {
-        HStack(spacing: Theme.Space.md) {
-            VStack(spacing: 1) {
-                Text("\(entry.lessonNo)")
-                    .font(.headline.weight(.bold))
-                    .fontDesign(.rounded)
-                    .foregroundStyle(highlight ? AnyShapeStyle(.tint)
-                                     : AnyShapeStyle(subjectColor ?? Color.primary))
-                Text(entry.start).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
-                Text(entry.end).font(.caption2.monospacedDigit()).foregroundStyle(.tertiary)
-            }
-            .frame(width: 46)
-
-            Rectangle()
-                .fill(highlight ? AnyShapeStyle(.tint) : AnyShapeStyle(subjectColor ?? Color.clear))
-                .frame(width: 3)
-                .clipShape(Capsule())
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text(entry.subject)
-                    .font(.callout.weight(.medium))
-                    .strikethrough(entry.isCancelled)
-                    .foregroundStyle(entry.isCancelled ? .secondary : .primary)
-                HStack(spacing: Theme.Space.sm) {
-                    if let teacher = entry.teacher { Text(teacher) }
-                    roomLabel
+        Group {
+            if typeSize.isAccessibilitySize {
+                // The hours above the lesson leave the whole width to its name.
+                VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                    HStack(alignment: .firstTextBaseline, spacing: Theme.Space.sm) {
+                        number
+                        hours("\(entry.start)–\(entry.end)")
+                    }
+                    details
                 }
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack(spacing: Theme.Space.md) {
+                    VStack(spacing: 1) {
+                        number
+                        hours(entry.start)
+                        hours(entry.end)
+                    }
+                    .frame(width: timeWidth)
 
-                if entry.isCancelled {
-                    badge("Lekcja odwołana", .negative, "xmark.circle.fill")
-                } else if entry.isMoved {
-                    badge(entry.note ?? "Przeniesiona", .info, "arrow.turn.up.right")
-                } else if entry.isSubstitution {
-                    badge(entry.note ?? "Zastępstwo", .warning, "arrow.triangle.2.circlepath")
+                    Rectangle()
+                        .fill(highlight ? AnyShapeStyle(.tint) : AnyShapeStyle(subjectColor ?? Color.clear))
+                        .frame(width: 3)
+                        .clipShape(Capsule())
+
+                    details
+                    Spacer(minLength: 0)
                 }
             }
-            Spacer(minLength: 0)
         }
         .padding(.vertical, Theme.Space.sm)
-        .opacity(entry.isCancelled ? 0.65 : 1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Spoken.lesson(entry, isOngoing: highlight))
     }
 
-    @ViewBuilder private var roomLabel: some View {
-        if entry.roomChanged, let room = entry.classroom {
-            HStack(spacing: 2) {
-                if let org = entry.originalClassroom {
-                    Text(RoomLabel.text(org)).strikethrough()
+    private var number: some View {
+        Text("\(entry.lessonNo)")
+            .font(.headline.weight(.bold))
+            .fontDesign(.rounded)
+            .foregroundStyle(highlight ? AnyShapeStyle(.tint) : AnyShapeStyle(subjectColor ?? Color.primary))
+    }
+
+    private func hours(_ text: String) -> some View {
+        Text(text).font(.footnote.monospacedDigit()).foregroundStyle(.quiet)
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(entry.subject)
+                .font(.callout.weight(.medium))
+                .strikethrough(entry.isCancelled)
+                .foregroundStyle(entry.isCancelled ? Color.quiet : Color.primary)
+            LineOrStack {
+                if let teacher = entry.teacher { Text(teacher) }
+                if let room = entry.roomText {
+                    Text(room)
+                        .fontWeight(entry.roomChanged ? .semibold : .regular)
+                        .foregroundStyle(entry.roomChanged ? Color.warning : Color.quiet)
                 }
-                Text("→ \(room)")
             }
-            .foregroundStyle(Color.warning)
-            .fontWeight(.semibold)
-        } else if let room = entry.classroom {
-            Text(RoomLabel.text(room))
+            .font(.footnote)
+            .foregroundStyle(.quiet)
+
+            if let change = entry.change { label(change) }
         }
     }
 
-    private func badge(_ text: String, _ color: Color, _ icon: String) -> some View {
-        HStack(spacing: 3) {
-            Image(systemName: icon).font(.caption2)
-            Text(text).font(.caption2.weight(.semibold)).lineLimit(1)
+    /// What happened, and below it what the plan had: on one line the previous teacher
+    /// was cut off or read as the substitute.
+    private func label(_ change: TimetableEntry.Change) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.xs) {
+                Image(systemName: change.systemImage)
+                Text(change.title)
+            }
+            .font(.caption.weight(.bold))
+            .foregroundStyle(change.tint)
+            if let planned = entry.planned { Text(planned).font(.footnote) }
         }
-        .foregroundStyle(color)
-        .padding(.horizontal, Theme.Space.sm).padding(.vertical, 2)
-        .background(color.opacity(0.14), in: Capsule())
+        .padding(.horizontal, Theme.Space.sm).padding(.vertical, Theme.Space.xs)
+        .background(change.tint.opacity(0.14),
+                    in: RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+    }
+}
+
+private extension TimetableEntry.Change {
+    var systemImage: String {
+        switch self {
+        case .cancelled: return "xmark.circle.fill"
+        case .moved: return "arrow.turn.up.right"
+        case .substitution: return "arrow.triangle.2.circlepath"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .cancelled: return .negative
+        case .moved: return .info
+        case .substitution: return .warning
+        }
     }
 }
 
 // MARK: - Lesson detail
 
-/// Everything Librus knows about one slot — the row itself only has room for a
-/// summary, and the substitution note in particular is usually truncated there.
+/// Everything Librus knows about one slot — the row itself only has room for a summary.
 struct LessonDetailView: View {
     let entry: TimetableEntry
     let date: Date
 
     @Environment(\.dismiss) private var dismiss
-
-    private var hasChange: Bool {
-        entry.isCancelled || entry.isSubstitution || entry.roomChanged
-            || !(entry.note ?? "").isEmpty
-    }
 
     var body: some View {
         NavigationStack {
@@ -319,35 +351,31 @@ struct LessonDetailView: View {
                         if let room = entry.classroom {
                             KeyValueRow(key: "Sala", value: room)
                         }
-                        if entry.roomChanged, let original = entry.originalClassroom {
-                            KeyValueRow(key: "Sala pierwotna", value: original)
-                        }
                     }
                 }
 
-                if hasChange {
+                if entry.change != nil || entry.roomChanged {
                     Section("Zmiany") {
-                        if entry.isCancelled {
-                            Label("Lekcja odwołana", systemImage: "xmark.circle.fill")
-                                .foregroundStyle(Color.negative)
+                        if let change = entry.change {
+                            Label(change.title, systemImage: change.systemImage)
+                                .foregroundStyle(change.tint)
                         }
-                        if entry.isMoved {
-                            Label("Przeniesiona", systemImage: "arrow.turn.up.right")
-                                .foregroundStyle(Color.info)
-                        } else if entry.isSubstitution {
-                            Label("Zastępstwo", systemImage: "arrow.triangle.2.circlepath")
+                        if entry.roomChanged {
+                            Label("Zmiana sali", systemImage: "arrow.left.arrow.right")
                                 .foregroundStyle(Color.warning)
                         }
                         if let orgDate = entry.originalDate {
                             KeyValueRow(key: "Pierwotny termin",
                                         value: "\(orgDate.weekdayName.capitalized), \(orgDate.dayMonthYear)")
                         }
-                        if entry.roomChanged {
-                            Label("Zmiana sali", systemImage: "arrow.left.arrow.right")
-                                .foregroundStyle(Color.warning)
+                        if let subject = entry.originalSubject {
+                            KeyValueRow(key: "Pierwotny przedmiot", value: subject)
                         }
-                        if let note = entry.note, !note.isEmpty {
-                            Text(note).font(.callout).textSelection(.enabled)
+                        if let teacher = entry.originalTeacher {
+                            KeyValueRow(key: "Pierwotny nauczyciel", value: teacher)
+                        }
+                        if entry.roomChanged, let room = entry.originalClassroom {
+                            KeyValueRow(key: "Pierwotna sala", value: room)
                         }
                     }
                 }

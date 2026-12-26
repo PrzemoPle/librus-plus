@@ -17,7 +17,7 @@ final class PulpitTests: XCTestCase {
     ) -> TimetableEntry {
         TimetableEntry(id: "\(no)-\(subject)", lessonNo: no, start: start, end: end, subject: subject,
                        teacher: teacher, classroom: nil, originalClassroom: nil, originalDate: nil,
-                       isCancelled: cancelled, isSubstitution: substitution, note: nil, originalSubject: original)
+                       isCancelled: cancelled, isSubstitution: substitution, originalSubject: original)
     }
 
     private func event(

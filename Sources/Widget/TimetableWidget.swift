@@ -76,12 +76,11 @@ struct TimetableProvider: TimelineProvider {
         date: Date(),
         lessons: [
             .init(id: "1", lessonNo: 1, start: "08:00", end: "08:45", subject: "Matematyka",
-                  room: "12", isCancelled: false, isSubstitution: false, roomChanged: false, note: nil),
+                  room: "12", isCancelled: false, isSubstitution: false, roomChanged: false),
             .init(id: "2", lessonNo: 2, start: "08:55", end: "09:40", subject: "Historia",
-                  room: "8", isCancelled: false, isSubstitution: true, roomChanged: true, note: "Zastępstwo"),
+                  room: "8", isCancelled: false, isSubstitution: true, roomChanged: true),
             .init(id: "3", lessonNo: 3, start: "09:50", end: "10:35", subject: "WF",
-                  room: "sala gimn.", isCancelled: true, isSubstitution: false, roomChanged: false,
-                  note: "Lekcja odwołana"),
+                  room: "sala gimn.", isCancelled: true, isSubstitution: false, roomChanged: false),
         ]
     )
 }
@@ -144,7 +143,7 @@ struct TimetableWidgetView: View {
                         .font(.footnote).foregroundStyle(.secondary)
                     if entry.day == nil, family != .systemSmall {
                         Text(SharedStore.status)
-                            .font(.caption2).foregroundStyle(.tertiary)
+                            .font(.caption2).foregroundStyle(.secondary)
                             .lineLimit(2).multilineTextAlignment(.center)
                     }
                 }

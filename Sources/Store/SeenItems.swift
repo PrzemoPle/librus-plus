@@ -42,7 +42,7 @@ struct SeenItems<Element: Hashable & Codable> {
 /// never marks the other child's as seen, and each child gets their own "new"
 /// badges and notifications.
 struct SeenStores {
-    /// Grades the user has looked at — drives the "NOWE" badge.
+    /// Grades the user has looked at — drives the "nowa" badge.
     let grades: SeenItems<Int>
     /// Grades a notification already went out for. Separate from `grades`: being
     /// told about a grade is not the same as having opened it.

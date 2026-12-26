@@ -24,7 +24,17 @@ final class TimetableTests: XCTestCase {
     ) -> TimetableEntry {
         TimetableEntry(id: "\(no)-\(subject)", lessonNo: no, start: start, end: end, subject: subject,
                        teacher: "Anna Wiśniewska", classroom: room, originalClassroom: was, originalDate: nil,
-                       isCancelled: cancelled, isSubstitution: substitution, note: nil)
+                       isCancelled: cancelled, isSubstitution: substitution)
+    }
+
+    /// One lesson with the given extra fields, the way it comes from Librus.
+    private func mapped(_ fields: String) throws -> TimetableEntry {
+        let json = """
+        {"Timetable":{"2026-12-21":[[{"LessonNo":1,"HourFrom":"08:00","HourTo":"08:45","Subject":{"Id":1,"Name":"Etyka"},
+          "Teacher":{"Id":5,"FirstName":"Katarzyna","LastName":"Dąbrowska"},\(fields)}]]}}
+        """
+        let raw = try JSONDecoder().decode(RawTimetableResponse.self, from: Data(json.utf8))
+        return try XCTUnwrap(TimetableMapper.days(from: raw.days, rooms: LookupTable()).first?.entries.first)
     }
 
     // MARK: - Mapping
@@ -57,17 +67,52 @@ final class TimetableTests: XCTestCase {
         XCTAssertEqual(days.first?.entries.first?.classroom, "sala gimn.")
     }
 
-    func testAReplacedSubjectIsRemembered() throws {
-        let json = """
-        {"Timetable":{"2026-12-21":[[{"LessonNo":1,"HourFrom":"08:00","HourTo":"08:45","Subject":{"Id":1,"Name":"Etyka"},
-          "IsSubstitutionClass":true,"OrgSubject":{"Id":2,"Name":"Historia"}}]]}}
-        """
-        let raw = try JSONDecoder().decode(RawTimetableResponse.self, from: Data(json.utf8))
-
-        let entry = try XCTUnwrap(TimetableMapper.days(from: raw.days, rooms: LookupTable()).first?.entries.first)
+    func testASubstitutionSaysWhoTeachesAndWhatWasPlanned() throws {
+        let entry = try mapped(#""IsSubstitutionClass":true,"OrgSubject":{"Id":2,"Name":"Historia"},"OrgTeacher":{"Id":6,"FirstName":"Ewa","LastName":"Kamińska"}"#)
 
         XCTAssertEqual(entry.subject, "Etyka")
+        XCTAssertEqual(entry.teacher, "Katarzyna Dąbrowska")
+        XCTAssertEqual(entry.change, .substitution)
         XCTAssertEqual(entry.originalSubject, "Historia")
+        XCTAssertEqual(entry.originalTeacher, "Ewa Kamińska")
+        XCTAssertEqual(entry.planned, "było: Historia, Ewa Kamińska")
+    }
+
+    func testASubstituteForTheSameSubjectIsNamedAsOne() throws {
+        let another = try mapped(#""IsSubstitutionClass":true,"OrgTeacher":{"Id":6,"FirstName":"Ewa","LastName":"Kamińska"}"#)
+        let same = try mapped(#""IsSubstitutionClass":true,"OrgTeacher":{"Id":5,"FirstName":"Katarzyna","LastName":"Dąbrowska"}"#)
+
+        XCTAssertEqual(another.planned, "za: Ewa Kamińska")
+        XCTAssertNil(same.planned)
+    }
+
+    func testAnOrdinaryAndACancelledLessonHaveNothingPlannedInstead() throws {
+        let original = #""OrgSubject":{"Id":2,"Name":"Historia"},"OrgTeacher":{"Id":6,"FirstName":"Ewa","LastName":"Kamińska"}"#
+
+        let ordinary = try mapped(original), cancelled = try mapped(original + #","IsCanceled":true"#)
+
+        XCTAssertNil(ordinary.change)
+        XCTAssertNil(ordinary.originalTeacher)
+        XCTAssertEqual(cancelled.change, .cancelled)
+        XCTAssertNil(cancelled.planned)
+    }
+
+    func testAPlanSavedByAnOlderVersionStillOpens() throws {
+        // Arrange — written by 1.5.0: it had a note and no original teacher.
+        let saved = """
+        {"id":"1","lessonNo":1,"start":"08:00","end":"08:45","subject":"Etyka","isCancelled":false,"isSubstitution":true,
+         "note":"Zastępstwo (było: Historia) Ewa Kamińska","originalSubject":"Historia"}
+        """
+
+        let entry = try JSONDecoder().decode(TimetableEntry.self, from: Data(saved.utf8))
+
+        XCTAssertEqual(entry.planned, "było: Historia")
+    }
+
+    func testRoomIsWrittenInWords() {
+        XCTAssertEqual(entry(1, "Etyka", "08:00", "08:45").roomText, "sala 12")
+        XCTAssertEqual(entry(1, "Etyka", "08:00", "08:45", room: "15", was: "31").roomText, "sala 15 zamiast 31")
+        XCTAssertNil(entry(1, "Etyka", "08:00", "08:45", room: nil).roomText)
     }
 
     // MARK: - One day

@@ -34,19 +34,19 @@ struct SettingsView: View {
     var body: some View {
         List {
             Section("Konto") {
-                LabeledContent("Uczeń", value: repo.studentName.isEmpty ? "—" : repo.studentName)
+                KeyValueRow(key: "Uczeń", value: repo.studentName.isEmpty ? "—" : repo.studentName)
                 if let className = repo.schoolYear.className {
-                    LabeledContent("Klasa", value: className)
+                    KeyValueRow(key: "Klasa", value: className)
                 }
                 if let tutor = repo.schoolYear.tutor {
-                    LabeledContent("Wychowawca", value: tutor)
+                    KeyValueRow(key: "Wychowawca", value: tutor)
                 }
                 if let login = app.portalLogin {
-                    LabeledContent("Konto LIBRUS", value: login)
+                    KeyValueRow(key: "Konto LIBRUS", value: login)
                 }
-                LabeledContent("Bieżący semestr", value: "\(repo.currentSemester)")
+                KeyValueRow(key: "Bieżący semestr", value: "\(repo.currentSemester)")
                 if let sync = repo.lastSync {
-                    LabeledContent("Ostatnia synchronizacja", value: sync.formattedPL("d MMM yyyy, HH:mm"))
+                    KeyValueRow(key: "Zsynchronizowano",value: sync.formattedPL("d MMM yyyy, HH:mm"))
                 }
             }
 
@@ -74,6 +74,7 @@ struct SettingsView: View {
                     Text("Dzieci")
                 } footer: {
                     Text("Konta Synergia połączone z tym Kontem LIBRUS. Dziecko przełączysz też menu w lewym górnym rogu każdego ekranu.")
+                        .foregroundStyle(.quiet)
                 }
             }
 
@@ -97,6 +98,7 @@ struct SettingsView: View {
                 Text("Wygląd")
             } footer: {
                 Text("Kolory przedmiotów są opcjonalne — bez nich aplikacja wygląda jak dotąd. W Zakładkach wybierzesz, które ekrany są w dolnym pasku, np. Terminarz albo Wiadomości.")
+                    .foregroundStyle(.quiet)
             }
 
             Section {
@@ -146,7 +148,8 @@ struct SettingsView: View {
             } header: {
                 Text("Powiadomienia")
             } footer: {
-                Text("Eksperymentalne. iOS sam decyduje, kiedy odświeżyć aplikację w tle — dla apek sideloadowanych bywa to rzadko. Plakietki „nowe” w aplikacji działają zawsze.")
+                Text("Eksperymentalne. iOS sam decyduje, kiedy odświeżyć aplikację w tle — dla apek sideloadowanych bywa to rzadko. Plakietki „nowa” w aplikacji działają zawsze.")
+                    .foregroundStyle(.quiet)
             }
 
             Section {
@@ -175,6 +178,7 @@ struct SettingsView: View {
                 Text("Kalendarz")
             } footer: {
                 Text("Wpisy z terminarza trafiają do osobnego kalendarza „\(CalendarSync.calendarTitle)” i odświeżają się przy każdej synchronizacji — zmieniony wpis jest aktualizowany, usunięty znika. Twoje własne wydarzenia nie są odczytywane ani zmieniane.")
+                    .foregroundStyle(.quiet)
             }
 
             Section {
@@ -185,15 +189,16 @@ struct SettingsView: View {
                 }
             } footer: {
                 Text("Wylogowanie usuwa dane logowania z Keychaina oraz lokalną pamięć podręczną.")
+                    .foregroundStyle(.quiet)
             }
 
             Section("O aplikacji") {
-                LabeledContent("Wersja", value: version)
+                KeyValueRow(key: "Wersja", value: version)
                 Link(destination: URL(string: "mailto:\(Self.contactEmail)")!) {
                     Label {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Kontakt")
-                            Text(Self.contactEmail).font(.caption).foregroundStyle(.secondary)
+                            Text(Self.contactEmail).font(.footnote).foregroundStyle(.quiet)
                         }
                     } icon: {
                         Image(systemName: "envelope")
@@ -211,8 +216,8 @@ struct SettingsView: View {
                 *.librus.pl; dane logowania trzymane są tylko w Keychainie tego urządzenia. \
                 Brak analityki i serwera pośredniczącego.
                 """)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.footnote)
+                .foregroundStyle(.quiet)
             }
         }
         .listStyle(.insetGrouped)

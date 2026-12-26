@@ -29,7 +29,7 @@ struct MessageComposeView: View {
                     } else if isLoading {
                         HStack(spacing: Theme.Space.sm) {
                             ProgressView()
-                            Text("Wczytywanie…").foregroundStyle(.secondary)
+                            Text("Wczytywanie…").foregroundStyle(.quiet)
                         }
                     }
                 }
@@ -59,10 +59,10 @@ struct MessageComposeView: View {
     private func recipientsLabel(_ names: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(names.isEmpty ? "Wybierz odbiorców" : names)
-                .foregroundStyle(names.isEmpty ? Color.secondary : Color.primary)
+                .foregroundStyle(names.isEmpty ? Color.quiet : Color.primary)
                 .lineLimit(2)
             if let category = writing.draft.category, !names.isEmpty {
-                Text(category.name).font(.caption).foregroundStyle(.secondary)
+                Text(category.name).font(.footnote).foregroundStyle(.quiet)
             }
         }
     }
