@@ -47,10 +47,14 @@ picture 06-terminarz -demo YES -screen events
 picture 07-frekwencja -demo YES -screen attendance
 picture 08-ogloszenia -demo YES -screen announcements
 picture 09-wiecej -demo YES -screen more
+picture 31-widzety-male -screen widgets-small
+picture 32-widzety-duze -screen widgets-large
+picture 33-widzety-ekran-blokady -screen widgets-lock
 
 look dark large
 picture 11-ciemny-pulpit -demo YES
 picture 12-ciemny-plan -demo YES -screen timetable
+picture 34-ciemne-widzety-male -screen widgets-small
 
 look light accessibility-large
 picture 21-duzy-tekst-logowanie

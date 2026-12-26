@@ -30,6 +30,9 @@ struct RootView: View {
                 }
             }
         }
+        #if DEBUG
+        .overlay { if let page = WidgetGallery.Page.asked { WidgetGallery(page: page) } }
+        #endif
         .animation(Theme.Motion.emphasized, value: app.phase)
         .animation(Theme.Motion.standard, value: app.repository?.account.login)
         .task {

@@ -66,15 +66,12 @@ jobs:
           echo "Using simulator $UDID"
 
       # A hung test fails by name after two minutes. The step ends before the job does,
-      # because GitHub keeps no log of a job cut off by its own limit.
+      # because GitHub keeps no log of a job cut off by its own limit. Diagnostics are
+      # off: after a failed test xcodebuild waited ten minutes for the simulator's.
       - name: Run unit tests
         timeout-minutes: 22
-        env:
-          # Reaches the tests as PICTURES: where WidgetPicturesTests leaves its drawings.
-          TEST_RUNNER_PICTURES: ${{ github.workspace }}/pictures
         run: |
           set -o pipefail
-          mkdir -p "$TEST_RUNNER_PICTURES"
           xcodebuild test \
             -project "$APP_NAME.xcodeproj" \
             -scheme "$SCHEME" \
@@ -83,12 +80,13 @@ jobs:
             -test-timeouts-enabled YES \
             -default-test-execution-time-allowance 120 \
             -maximum-test-execution-time-allowance 120 \
+            -collect-test-diagnostics never \
             CODE_SIGNING_ALLOWED=NO \
             | xcbeautify --renderer github-actions
 
       # The preview on made-up data, so no picture ever holds a real child.
       - name: Take pictures of every screen
-        timeout-minutes: 6
+        timeout-minutes: 8
         run: |
           bash scripts/pictures.sh "${{ steps.sim.outputs.udid }}" \
             "build-test/Build/Products/Debug-iphonesimulator/$APP_NAME.app" pictures
