@@ -16,20 +16,33 @@ xcrun simctl bootstatus "$UDID" >/dev/null
 xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100
 xcrun simctl install "$UDID" "$APP"
 
+# The app leaves this file when its screen is up (Demo.swift).
+READY="$(mktemp -d)/ready"
+export SIMCTL_CHILD_PICTURE_READY="$READY"
+
 # picture <name> <launch arguments…>
 picture() {
   local name="$1" pid
   shift
+  rm -f "$READY"
   xcrun simctl terminate "$UDID" "$ID" 2>/dev/null || true
   pid="$(xcrun simctl launch "$UDID" "$ID" -AppleLanguages "(pl)" -AppleLocale pl_PL "$@" | awk '{print $NF}')"
-  sleep "${WAIT:-6}"
-  # A simulated app is an ordinary process of the Mac.
+  for _ in $(seq 180); do
+    # A simulated app is an ordinary process of the Mac.
+    if [ -e "$READY" ] || ! kill -0 "$pid" 2>/dev/null; then break; fi
+    sleep 0.5
+  done
+  sleep 1
   if ! kill -0 "$pid" 2>/dev/null; then
     echo "::error::aplikacja zamknęła się na ekranie: $name"
     exit 1
   fi
   xcrun simctl io "$UDID" screenshot "$OUT/$name.png" >/dev/null 2>&1
-  echo "$name"
+  if [ ! -e "$READY" ]; then
+    echo "::error::ekran nie otworzył się w półtorej minuty: $name"
+    exit 1
+  fi
+  echo "$name, od początku $SECONDS s"
 }
 
 look() {
@@ -38,7 +51,7 @@ look() {
 }
 
 look light large
-WAIT=15 picture 01-logowanie
+picture 01-logowanie
 picture 02-pulpit -demo YES
 picture 03-plan -demo YES -screen timetable
 picture 04-oceny -demo YES -screen grades
