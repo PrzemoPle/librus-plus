@@ -69,8 +69,12 @@ jobs:
       # because GitHub keeps no log of a job cut off by its own limit.
       - name: Run unit tests
         timeout-minutes: 22
+        env:
+          # Reaches the tests as PICTURES: where WidgetPicturesTests leaves its drawings.
+          TEST_RUNNER_PICTURES: ${{ github.workspace }}/pictures
         run: |
           set -o pipefail
+          mkdir -p "$TEST_RUNNER_PICTURES"
           xcodebuild test \
             -project "$APP_NAME.xcodeproj" \
             -scheme "$SCHEME" \
@@ -81,6 +85,22 @@ jobs:
             -maximum-test-execution-time-allowance 120 \
             CODE_SIGNING_ALLOWED=NO \
             | xcbeautify --renderer github-actions
+
+      # The preview on made-up data, so no picture ever holds a real child.
+      - name: Take pictures of every screen
+        timeout-minutes: 6
+        run: |
+          bash scripts/pictures.sh "${{ steps.sim.outputs.udid }}" \
+            "build-test/Build/Products/Debug-iphonesimulator/$APP_NAME.app" pictures
+
+      - name: Upload pictures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: pictures
+          path: pictures
+          retention-days: 14
+          if-no-files-found: ignore
 
       - name: Build (unsigned, device)
         run: |
