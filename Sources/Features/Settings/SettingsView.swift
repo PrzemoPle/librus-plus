@@ -46,7 +46,7 @@ struct SettingsView: View {
                 }
                 KeyValueRow(key: "Bieżący semestr", value: "\(repo.currentSemester)")
                 if let sync = repo.lastSync {
-                    KeyValueRow(key: "Zsynchronizowano",value: sync.formattedPL("d MMM yyyy, HH:mm"))
+                    KeyValueRow(key: "Zsynchronizowano", value: sync.formattedPL("d MMM yyyy, HH:mm"))
                 }
             }
 
