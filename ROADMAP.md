@@ -45,12 +45,12 @@ Kolejność ustalona 25.12.2026. Robimy wersja po wersji; każda trafia do TestF
 24. ~~**„Do przeczytania”**~~ — nieprzeczytane wiadomości i ogłoszenia z tytułami, nad ocenami. To samo ogłoszenie wysłane do obojga dzieci to jeden wiersz.
 25. ~~**Wiadomości w dolnym pasku**~~ dla nowych użytkowników; dotychczasowi zachowują swój układ.
 
-### 1.5.0 — wiadomości
+### 1.5.0 — wiadomości (w TestFlight od 26.12.2026, build 1014)
 
-26. **Załączniki** — najpierw informacja „ma załącznik”, potem podgląd (potrzebna próbka strony z prawdziwego konta).
-27. **Pisanie odpowiedzi** — nie ginie po „Anuluj” i przesunięciu w dół, oryginał widoczny obok.
-28. **Czytanie** — linki, telefony i adresy do stuknięcia, „Spróbuj ponownie” przy nieudanej treści, przeczytane wiadomości bez internetu, dalsze strony skrzynki.
-29. **Stuknięcie w powiadomienie** otwiera właściwe dziecko i ekran.
+26. ~~**Załączniki**~~ — lista pod treścią, pobranie po stuknięciu, podgląd w aplikacji. Budowa strony wzięta z projektów open source, do potwierdzenia na prawdziwym koncie; gdy aplikacja nie rozpozna załącznika, mówi o tym i odsyła na stronę Librusa.
+27. ~~**Pisanie odpowiedzi**~~ — szkic zapisuje się sam, po „Anuluj” pytanie, czy go zachować; oryginał pod polem tekstu.
+28. ~~**Czytanie**~~ — linki, telefony i adresy do stuknięcia (także w ogłoszeniach), „Spróbuj ponownie” przy nieudanej treści, raz otwarte wiadomości bez internetu, „Pokaż starsze” (dalsze strony też do potwierdzenia na prawdziwym koncie).
+29. ~~**Stuknięcie w powiadomienie**~~ otwiera właściwe dziecko i ekran, a przy jednej nowej wiadomości od razu ją.
 
 ### Później
 
