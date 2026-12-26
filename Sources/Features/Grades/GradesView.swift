@@ -44,8 +44,12 @@ struct GradesView: View {
                 SemesterPicker(selection: $filter)
                     .listRowInsets(EdgeInsets(top: Theme.Space.xs, leading: 0, bottom: Theme.Space.sm, trailing: 0))
                     .listRowBackground(Color.clear)
+            }
+            .listSectionSpacing(.compact)
 
-                if let avg = overallAverage {
+            // A section of its own: under a clear first row the card has no rounded top.
+            if let avg = overallAverage {
+                Section {
                     HStack {
                         Text("Średnia ze średnich")
                             .font(.subheadline)
