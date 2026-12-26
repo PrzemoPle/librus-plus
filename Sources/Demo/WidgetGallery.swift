@@ -1,16 +1,10 @@
 #if DEBUG
 import SwiftUI
 
-/// The widgets on one page, for the pictures taken in CI (`-screen widgets-small`).
-/// A simulator can't be told to put a widget on its Home Screen.
+/// The widgets on one page, for the pictures the tests take. A simulator can't be told
+/// to put a widget on its Home Screen.
 struct WidgetGallery: View {
-    enum Page: String {
-        case small = "widgets-small", large = "widgets-large", lockScreen = "widgets-lock"
-
-        static var asked: Page? {
-            UserDefaults.standard.string(forKey: "screen").flatMap(Page.init)
-        }
-    }
+    enum Page { case small, large, lockScreen }
 
     let page: Page
 

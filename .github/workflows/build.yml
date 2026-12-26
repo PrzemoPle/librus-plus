@@ -70,8 +70,11 @@ jobs:
       # off: after a failed test xcodebuild waited ten minutes for the simulator's.
       - name: Run unit tests
         timeout-minutes: 22
+        env:
+          TEST_RUNNER_PICTURES: ${{ github.workspace }}/pictures # ScreensTests.swift
         run: |
           set -o pipefail
+          mkdir -p pictures
           xcodebuild test \
             -project "$APP_NAME.xcodeproj" \
             -scheme "$SCHEME" \
@@ -83,6 +86,28 @@ jobs:
             -collect-test-diagnostics never \
             CODE_SIGNING_ALLOWED=NO \
             | xcbeautify --renderer github-actions
+
+      # The widgets run in a process of their own, so no test notices when one crashes.
+      - name: Collect crash reports
+        if: ${{ !cancelled() }}
+        run: |
+          for report in ~/Library/Logs/DiagnosticReports/MojLibrus*; do
+            [ -e "$report" ] || continue
+            echo "::warning::awaria: $(basename "$report")"
+            cp "$report" pictures/
+          done
+
+      # Made-up data only, so no picture ever holds a real child.
+      - name: Upload pictures
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: actions/upload-artifact@v7
+        with:
+          name: pictures
+          path: pictures
+          retention-days: 14
+          if-no-files-found: ignore
 
       - name: Build (unsigned, device)
         run: |
@@ -119,67 +144,3 @@ jobs:
           name: MojLibrus-ipa
           path: dist/MojLibrus.ipa
           if-no-files-found: error
-
-  # The preview on made-up data, so no picture ever holds a real child. A job of its
-  # own: right after the tests the machine took up to two minutes for one picture.
-  pictures:
-    runs-on: xcode-27
-    timeout-minutes: 40
-    env:
-      SCHEME: MojLibrus
-      APP_NAME: MojLibrus
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Select Xcode
-        uses: maxim-lobanov/setup-xcode@v1
-        with:
-          xcode-version: "27.2"
-
-      - name: Install tools
-        run: brew install xcodegen xcbeautify
-
-      - name: Generate Xcode project
-        run: xcodegen generate
-
-      - name: Pick an iOS Simulator
-        id: sim
-        run: |
-          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')))")
-          if [ -z "$UDID" ]; then echo '::error::no iOS simulator found'; exit 1; fi
-          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-
-      - name: Build for the simulator
-        run: |
-          set -o pipefail
-          xcodebuild build \
-            -project "$APP_NAME.xcodeproj" \
-            -scheme "$SCHEME" \
-            -configuration Debug \
-            -destination "id=${{ steps.sim.outputs.udid }}" \
-            -derivedDataPath build-test \
-            CODE_SIGNING_ALLOWED=NO \
-            | xcbeautify --renderer github-actions
-
-      - name: Take pictures of every screen
-        timeout-minutes: 13
-        run: |
-          bash scripts/pictures.sh "${{ steps.sim.outputs.udid }}" \
-            "build-test/Build/Products/Debug-iphonesimulator/$APP_NAME.app" pictures
-
-      # A simulator left running slowed the upload down to a quarter of an hour.
-      - name: Shut the simulator down
-        if: ${{ !cancelled() }}
-        timeout-minutes: 3
-        continue-on-error: true
-        run: xcrun simctl shutdown all
-
-      - name: Upload pictures
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: pictures
-          path: pictures
-          retention-days: 14
-          if-no-files-found: ignore

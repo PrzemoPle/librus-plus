@@ -35,22 +35,3 @@ enum Demo {
         try? FileManager.default.removeItem(at: folder)
     }
 }
-
-#if DEBUG
-extension AppState {
-    /// For the pictures taken in CI: `-demo YES -screen timetable` opens the preview
-    /// on one screen. Once the screen is up, an empty file appears at `PICTURE_READY`.
-    func openDemoIfAsked(bar: TabLayout) async {
-        let arguments = UserDefaults.standard
-        if arguments.bool(forKey: "demo") {
-            await openDemo()
-            if let tab = arguments.string(forKey: "screen").flatMap(MainTab.init) {
-                if bar.contains(tab) { selectedTab = tab } else { openedFromPulpit = tab }
-            }
-        }
-        guard let ready = ProcessInfo.processInfo.environment["PICTURE_READY"] else { return }
-        try? await Task.sleep(for: .seconds(2)) // the way to the screen is animated
-        FileManager.default.createFile(atPath: ready, contents: nil)
-    }
-}
-#endif

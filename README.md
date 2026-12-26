@@ -52,7 +52,7 @@ tworzy go [XcodeGen](https://github.com/yonaskolb/XcodeGen) z `project.yml`. Run
 
 | Workflow | Kiedy | Co robi |
 |---|---|---|
-| `build.yml` | push na `main`, ręcznie | testy, zdjęcia ekranów na przykładowych danych (artefakt `pictures`), niepodpisany build |
+| `build.yml` | push na `main`, ręcznie | testy z obrazami ekranów na przykładowych danych (artefakt `pictures`), niepodpisany build |
 | `testflight.yml` | tag `v*`, ręcznie | podpisany build wysłany do TestFlight |
 | `renew.yml` | co poniedziałek | odnawia build, zanim wygaśnie |
 
