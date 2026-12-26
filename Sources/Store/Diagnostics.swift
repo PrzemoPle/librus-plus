@@ -47,6 +47,7 @@ struct Diagnostics {
             }
             results.append(await checkMessages())
         }
+        results.append(DiagnosticResult(name: "Widżet", ok: SharedStore.isAvailable, detail: SharedStore.status))
         return results
     }
 

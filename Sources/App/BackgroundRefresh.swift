@@ -1,9 +1,9 @@
 import Foundation
 import BackgroundTasks
 
-/// Opt-in background checks (new grades / timetable changes / new messages).
-/// iOS decides if/when this actually runs and throttles sideloaded apps heavily,
-/// so it's best-effort — the in-app badges are the reliable path.
+/// Background work: the checks behind the notifications the parent turned on (new
+/// grades, timetable changes, new messages) and a fresh plan for the widgets. iOS
+/// decides when it runs, if at all; the badges in the app are the reliable path.
 enum BackgroundRefresh {
     static let taskIdentifier = "pl.plewinscy.dzienniczek.refresh"
 
@@ -13,17 +13,14 @@ enum BackgroundRefresh {
         static let messages = "notifyNewMessages"
     }
 
-    /// Back-compat alias for the original single toggle.
-    static let enabledKey = Keys.grades
-
     static var anyEnabled: Bool {
         let d = UserDefaults.standard
         return d.bool(forKey: Keys.grades) || d.bool(forKey: Keys.timetable) || d.bool(forKey: Keys.messages)
     }
 
-    /// iOS almost never runs `BGTaskScheduler` for sideloaded apps, so the same
-    /// checks also run when the app is opened / returns to the foreground. Throttled
-    /// so bouncing in and out doesn't re-hit every endpoint on each switch.
+    /// The background run may be hours away, so the same checks also run when the app
+    /// is opened or returns to the foreground. Throttled so bouncing in and out doesn't
+    /// re-hit every endpoint on each switch.
     private static let lastForegroundCheckKey = "lastForegroundNotificationCheck"
 
     /// On the main actor, so two children refreshed together can't both find it due.
@@ -54,28 +51,39 @@ enum BackgroundRefresh {
         }
     }
 
-    static func scheduleIfEnabled() {
-        guard anyEnabled else { return }
+    /// Asks iOS for the next run, or withdraws the request when nobody needs one.
+    static func reschedule() async {
+        guard await isNeeded else {
+            BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: taskIdentifier)
+            return
+        }
         let request = BGAppRefreshTaskRequest(identifier: taskIdentifier)
         request.earliestBeginDate = Date(timeIntervalSinceNow: 2 * 60 * 60)
         try? BGTaskScheduler.shared.submit(request)
     }
 
-    static func cancel() {
-        BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: taskIdentifier)
+    static var isNeeded: Bool {
+        get async {
+            if anyEnabled { return true }
+            return await WidgetRefresher.isInUse()
+        }
     }
 
     private static func handle(_ task: BGAppRefreshTask) {
-        scheduleIfEnabled() // chain the next run
-
         let work = Task {
-            await runAllChecks()
-            task.setTaskCompleted(success: true)
+            await reschedule() // chain the next run
+            await runAllChecks(feedsWidgets: WidgetRefresher.isInUse())
+            if !Task.isCancelled { task.setTaskCompleted(success: true) }
         }
-        task.expirationHandler = { work.cancel() }
+        // iOS wants an answer at once, not when the last request has given up.
+        task.expirationHandler = {
+            work.cancel()
+            task.setTaskCompleted(success: false)
+        }
     }
 
-    static func runAllChecks(session: LibrusSession? = nil) async {
+    /// `feedsWidgets` fetches the plan even when nobody asked to be notified about it.
+    static func runAllChecks(session: LibrusSession? = nil, feedsWidgets: Bool = false) async {
         // One session for all three checks — a single token refresh, not three
         // separate ones hammering the portal on every background wake-up. The
         // foreground caller passes its live session so we don't spin up a second one.
@@ -84,10 +92,12 @@ enum BackgroundRefresh {
         // Every child gets its own pass; with several children the notification
         // says whose grade / lesson / message it is.
         let accounts = await session.accounts
-        for account in accounts {
+        for account in accounts where !Task.isCancelled {
             let label = accounts.count > 1 ? account.shortName : nil
+            // The plan first: time in the background is short, and a widget is on
+            // display all day.
+            await runTimetableCheck(session: session, account: account, label: label, feedsWidgets: feedsWidgets)
             await runGradeCheck(session: session, account: account, label: label)
-            await runTimetableCheck(session: session, account: account, label: label)
             await runMessageCheck(session: session, account: account, label: label)
         }
     }
@@ -128,12 +138,14 @@ enum BackgroundRefresh {
 
     // MARK: - Timetable changes
 
-    /// Scan this + next week for cancellations, substitutions and room changes,
-    /// notify new ones.
-    static func runTimetableCheck(session: LibrusSession, account: AccountSummary, label: String?) async {
+    /// Scan this + next week for cancellations, substitutions and room changes, notify
+    /// new ones. The same two weeks go to the widgets.
+    static func runTimetableCheck(
+        session: LibrusSession, account: AccountSummary, label: String?, feedsWidgets: Bool = false
+    ) async {
         let seen = SeenStores(account: account.login)
-        guard UserDefaults.standard.bool(forKey: Keys.timetable),
-              seen.timetableChanges.hasBaseline else { return }
+        let notifies = UserDefaults.standard.bool(forKey: Keys.timetable) && seen.timetableChanges.hasBaseline
+        guard notifies || feedsWidgets else { return }
         let api = LibrusAPI(session: session, account: account.login)
 
         var rooms = Lookups.load(account: account.login)?.classrooms ?? LookupTable()
@@ -141,13 +153,20 @@ enum BackgroundRefresh {
             rooms.update(from: await api.classrooms()) { ($0.id, $0.displayName) }
         }
 
-        var days: [TimetableDay] = []
+        var weeks: [String: [TimetableDay]] = [:]
         for offset in [0, 7] {
             let weekStart = LibrusDate.addDays(offset, to: LibrusDate.weekStart())
             guard let raw = try? await api.timetable(weekStart: weekStart) else { continue }
-            days += TimetableMapper.days(from: raw, rooms: rooms)
+            weeks[LibrusDate.ymdString(weekStart)] = TimetableMapper.days(from: raw, rooms: rooms)
         }
+        let fresh = WidgetFeed.Day.upcoming(in: weeks)
+        if !fresh.isEmpty {
+            SharedStore.update { $0.update(account.login, days: fresh, updated: Date()) }
+            WidgetRefresher.reload()
+        }
+        guard notifies else { return }
 
+        let days = weeks.values.flatMap { $0 }
         let changes = TimetableChange.upcoming(in: days)
         await NotificationManager.notifyTimetableChanges(
             seen.newTimetableChanges(in: changes), child: account.login, student: label)

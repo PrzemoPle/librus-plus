@@ -311,15 +311,12 @@ struct SettingsView: View {
         Task {
             if turnedOn {
                 let granted = await NotificationManager.requestAuthorization()
-                if granted {
-                    BackgroundRefresh.scheduleIfEnabled()
-                } else {
+                if !granted {
                     Haptics.warning()
                     revert()
                 }
-            } else if !BackgroundRefresh.anyEnabled {
-                BackgroundRefresh.cancel()
             }
+            await BackgroundRefresh.reschedule()
         }
     }
 }

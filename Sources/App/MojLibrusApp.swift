@@ -14,7 +14,7 @@ struct MojLibrusApp: App {
                 .environment(TabLayout.shared)
                 .tint(.accentColor)
                 .preferredColorScheme(appearance.colorScheme)
-                .task { BackgroundRefresh.scheduleIfEnabled() }
+                .task { await BackgroundRefresh.reschedule() }
         }
     }
 }

@@ -39,6 +39,10 @@ struct RootView: View {
             app.normalizeTimetableWeek()
             Task { await app.refreshFamily(onlyStale: true) }
         }
+        // A widget leads to a child's plan the same way a notification does.
+        .onOpenURL { url in
+            if let route = NotificationRoute(url: url) { tapped.route = route }
+        }
         .onChange(of: tapped.route, initial: true) { openTappedNotification() }
         .onChange(of: app.phase) { openTappedNotification() }
     }

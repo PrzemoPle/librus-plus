@@ -272,6 +272,10 @@ final class AppState {
         }
         family = children
         repository = children.first { $0.isActive }
+
+        SharedStore.update { $0.link(linked.map { ($0.login, $0.shortName) }, selected: selected) }
+        for repo in children { repo.publishToWidget() }
+        WidgetRefresher.reload()
     }
 
     private func makeRepository(for account: AccountSummary) -> DataRepository {

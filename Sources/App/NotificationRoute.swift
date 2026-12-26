@@ -43,8 +43,17 @@ extension NotificationRoute {
     }
 }
 
-/// The notification just tapped, on its way from iOS to the screens. It can arrive
-/// before the app knows who is logged in, so it waits here.
+extension NotificationRoute {
+    /// The plan a widget opens: the day it shows, or just Plan when it shows none.
+    init?(url: URL) {
+        guard let link = WidgetLink(url: url) else { return nil }
+        child = link.child
+        target = link.day.map { .plan(day: $0) } ?? .list(.timetable)
+    }
+}
+
+/// The notification or widget just tapped, on its way from iOS to the screens. It can
+/// arrive before the app knows who is logged in, so it waits here.
 @MainActor
 @Observable
 final class TappedNotification {

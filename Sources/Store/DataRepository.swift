@@ -39,11 +39,8 @@ final class DataRepository {
     /// Logged out: a request still on its way must not bring the data back.
     @ObservationIgnored private var isClosed = false
 
-    /// True for the selected child — only that one feeds the widget. Every child is
-    /// kept fresh, so a switch may not bring a new download; publish what is here.
-    @ObservationIgnored var isActive = false {
-        didSet { if isActive, !oldValue, !timetableWeeks.isEmpty { publishToWidget() } }
-    }
+    /// True for the selected child.
+    @ObservationIgnored var isActive = false
     /// Prefix for calendar entries when more than one child is linked.
     @ObservationIgnored var calendarLabel: String?
     /// True for the child that older builds showed (first in portal order): only
@@ -606,7 +603,8 @@ final class DataRepository {
             seen.markTimetableChangesSeen(upcomingChanges)
         }
         saveCache()
-        if isActive { publishToWidget() }
+        publishToWidget()
+        WidgetRefresher.reload()
     }
 
     // MARK: - Messages
@@ -892,29 +890,12 @@ final class DataRepository {
 
     // MARK: - Widget feed
 
-    private func publishToWidget() {
-        SharedStore.publishTimetable(upcomingDays(), student: account.shortName)
-        WidgetRefresher.reload()
-    }
-
-    private func upcomingDays() -> [SharedStore.WidgetTimetable.Day] {
-        let today = LibrusDate.today
-        let allDays = timetableWeeks.values.flatMap { $0 }
-            .filter { $0.date >= today && $0.date < LibrusDate.addDays(7, to: today) }
-            .sorted { $0.date < $1.date }
-        return allDays.prefix(5).map { day in
-            SharedStore.WidgetTimetable.Day(
-                date: day.date,
-                lessons: day.entries.map { e in
-                    SharedStore.WidgetTimetable.Lesson(
-                        id: e.id, lessonNo: e.lessonNo, start: e.start, end: e.end,
-                        subject: e.subject, room: e.classroom,
-                        isCancelled: e.isCancelled, isSubstitution: e.isSubstitution,
-                        roomChanged: e.roomChanged
-                    )
-                }
-            )
-        }
+    /// Leaves the plan for the widgets, which then have to be told to look again.
+    func publishToWidget() {
+        guard !isClosed else { return }
+        let days = WidgetFeed.Day.upcoming(in: timetableWeeks)
+        let updated = timetableSyncedAt[LibrusDate.ymdString(LibrusDate.weekStart())]
+        SharedStore.update { $0.update(account.login, days: days, updated: updated) }
     }
 
     // MARK: - Message read tracking

@@ -2,13 +2,13 @@ import Foundation
 
 /// Data shared between the app and the widget extension via an App Group.
 ///
-/// SideStore may rewrite the App Group identifier at sign time, so we can't fully
-/// rely on the one declared in the entitlements file. We try that one first, then
-/// any groups listed in the embedded provisioning profile, and use the first that
-/// actually has a container. Degrades to a no-op when none is available.
+/// Whoever builds the app under another account gets another App Group, so the one
+/// declared here is only tried first, then those listed in the embedded provisioning
+/// profile. Does nothing when none has a container.
 enum SharedStore {
     static let declaredGroup = "group.pl.plewinscy.dzienniczek"
-    private static let timetableKey = "widget.timetable.v1"
+    private static let feedKey = "widget.feed.v2"
+    private static let legacyKey = "widget.timetable.v1"
 
     private static let resolvedGroup: String? = {
         let fm = FileManager.default
@@ -20,9 +20,18 @@ enum SharedStore {
         return nil
     }()
 
-    private static var defaults: UserDefaults? {
-        resolvedGroup.flatMap { UserDefaults(suiteName: $0) }
-    }
+    private static let groupDefaults = resolvedGroup.flatMap { UserDefaults(suiteName: $0) }
+
+    #if DEBUG
+    /// The unsigned build under test has no App Group.
+    nonisolated(unsafe) static var testDefaults: UserDefaults?
+    private static var defaults: UserDefaults? { testDefaults ?? groupDefaults }
+    #else
+    private static var defaults: UserDefaults? { groupDefaults }
+    #endif
+
+    /// The app on screen and a background refresh may write at the same time.
+    private static let lock = NSLock()
 
     /// App groups declared in this bundle's `embedded.mobileprovision`.
     private static func provisionedAppGroups() -> [String] {
@@ -39,50 +48,49 @@ enum SharedStore {
         return []
     }
 
-    struct WidgetTimetable: Codable {
-        struct Lesson: Codable, Identifiable, Hashable {
-            var id: String
-            var lessonNo: Int
-            var start: String
-            var end: String
-            var subject: String
-            var room: String?
-            var isCancelled: Bool
-            var isSubstitution: Bool
-            var roomChanged: Bool
+    static func load() -> WidgetFeed {
+        let decoder = JSONDecoder()
+        if let data = defaults?.data(forKey: feedKey), let feed = try? decoder.decode(WidgetFeed.self, from: data) {
+            return feed
         }
-        struct Day: Codable, Identifiable, Hashable {
-            var id: Date { date }
-            var date: Date
-            var lessons: [Lesson]
+        // Until the updated app is opened for the first time.
+        if let data = defaults?.data(forKey: legacyKey), let old = try? decoder.decode(LegacyPlan.self, from: data) {
+            return WidgetFeed(days: old.days, updated: old.updated, name: old.student ?? "")
         }
-        var days: [Day]
-        var updated: Date
-        /// First name of the child the timetable belongs to (nil on old payloads).
-        var student: String?
+        return WidgetFeed()
     }
 
-    static func publishTimetable(_ days: [WidgetTimetable.Day], student: String? = nil) {
-        guard let defaults else { return }
-        let payload = WidgetTimetable(days: days, updated: Date(), student: student)
-        if let data = try? JSONEncoder().encode(payload) {
-            defaults.set(data, forKey: timetableKey)
+    static func update(_ change: (inout WidgetFeed) -> Void) {
+        lock.withLock {
+            guard let defaults else { return }
+            var feed = load()
+            change(&feed)
+            guard let data = try? JSONEncoder().encode(feed) else { return }
+            defaults.set(data, forKey: feedKey)
+            defaults.removeObject(forKey: legacyKey)
         }
-    }
-
-    static func loadTimetable() -> WidgetTimetable? {
-        guard let data = defaults?.data(forKey: timetableKey) else { return nil }
-        return try? JSONDecoder().decode(WidgetTimetable.self, from: data)
     }
 
     static func clear() {
-        defaults?.removeObject(forKey: timetableKey)
+        lock.withLock {
+            defaults?.removeObject(forKey: feedKey)
+            defaults?.removeObject(forKey: legacyKey)
+        }
     }
 
-    /// Human-readable state for the diagnostics / settings screen.
+    static var isAvailable: Bool { defaults != nil }
+
+    /// Human-readable state for the diagnostic report.
     static var status: String {
-        guard let g = resolvedGroup else { return "niedostępna (App Group nie działa)" }
-        let has = loadTimetable() != nil
-        return "OK: \(g)\(has ? "" : " (jeszcze bez danych)")"
+        guard isAvailable else { return "brak wspólnej pamięci (App Group)" }
+        let known = load().children.filter { $0.updated != nil }.count
+        return known == 0 ? "OK, jeszcze bez planu" : "OK, plany dzieci: \(known)"
     }
+}
+
+/// What builds before 1.7.0 left for the widget: the plan of the selected child only.
+private struct LegacyPlan: Decodable {
+    let days: [WidgetFeed.Day]
+    let updated: Date
+    let student: String?
 }
