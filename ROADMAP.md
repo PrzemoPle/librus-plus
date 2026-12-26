@@ -78,5 +78,4 @@ Kolejność ustalona 25.12.2026. Robimy wersja po wersji; każda trafia do TestF
 
 ## Poza listą, do rozważenia
 
-- Własna ikona aplikacji zamiast „L++” z oryginału.
 - Powiadomienia push zamiast odświeżania w tle (wymaga serwera, więc raczej nie).

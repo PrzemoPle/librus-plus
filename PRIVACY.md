@@ -1,6 +1,6 @@
 # Polityka prywatności aplikacji Dzienniczek
 
-Ostatnia aktualizacja: 25 grudnia 2026
+Ostatnia aktualizacja: 26 grudnia 2026
 
 Dzienniczek to nieoficjalna, prywatna aplikacja dla rodziców, która pokazuje dane
 z dziennika elektronicznego Librus Synergia: plan lekcji, oceny, frekwencję,
@@ -18,19 +18,28 @@ ogłoszenia i wiadomości. Aplikacja nie jest powiązana z firmą Librus sp. z o
 - **Wiadomości, które otworzysz.** Na telefonie zostają treści otwartych
   wiadomości, pobrane załączniki i szkice niewysłanych odpowiedzi. Załącznik jest
   pobierany dopiero wtedy, gdy go stukniesz. Wylogowanie usuwa to wszystko.
+- **Widżety.** Dostają z aplikacji imiona dzieci i plan lekcji na najbliższe dni.
+  Te dane też zostają na telefonie. Widżet na ekranie blokady widać bez
+  odblokowania telefonu; dodajesz go samodzielnie i możesz go w każdej chwili usunąć.
 - **Ustawienia** (motyw, kolory przedmiotów, układ zakładek, powiadomienia).
   Tylko na telefonie.
-- **Kalendarz** — wyłącznie jeśli sam włączysz opcję „Dodawaj wpisy do
-  Kalendarza”. Aplikacja tworzy wtedy własny kalendarz i zapisuje w nim wpisy z
-  terminarza; Twoich pozostałych wydarzeń nie czyta ani nie zmienia.
+- **Kalendarz** — wyłącznie po włączeniu opcji „Dodawaj wpisy do Kalendarza”.
+  Aplikacja tworzy wtedy własny kalendarz i zapisuje w nim wpisy z terminarza;
+  Twoich pozostałych wydarzeń nie czyta ani nie zmienia.
+
+## Przykładowe dane
+
+Przycisk „Zobacz przykładowe dane” na ekranie logowania pokazuje aplikację na
+zmyślonej szkole. Podgląd nie łączy się z internetem, nie potrzebuje konta i znika
+po zamknięciu. Wysłane w nim wiadomości nigdzie nie trafiają.
 
 ## Dokąd trafiają dane
 
 Aplikacja łączy się wyłącznie z serwerami Librus (`portal.librus.pl`,
-`api.librus.pl`, `synergia.librus.pl`, `wiadomosci.librus.pl`, a po załączniki
-`sandbox.librus.pl`) i tylko po to, żeby pobrać Twoje dane lub wysłać napisaną
-przez Ciebie wiadomość. Nie ma serwera pośredniczącego, analityki, reklam ani
-zewnętrznych bibliotek śledzących. Autor aplikacji nie ma dostępu do Twoich danych.
+`api.librus.pl`, `synergia.librus.pl`, a po załączniki `sandbox.librus.pl`)
+i tylko po to, żeby pobrać Twoje dane lub wysłać napisaną przez Ciebie wiadomość.
+Nie ma serwera pośredniczącego, analityki, reklam ani zewnętrznych bibliotek
+śledzących. Autor aplikacji nie ma dostępu do Twoich danych.
 
 Linki, numery telefonów i adresy w wiadomościach i ogłoszeniach rozpoznaje sam
 telefon. Dopiero gdy któryś stukniesz, otwiera się odpowiednia aplikacja
