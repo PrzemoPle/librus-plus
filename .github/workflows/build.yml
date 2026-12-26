@@ -163,10 +163,17 @@ jobs:
             | xcbeautify --renderer github-actions
 
       - name: Take pictures of every screen
-        timeout-minutes: 25
+        timeout-minutes: 13
         run: |
           bash scripts/pictures.sh "${{ steps.sim.outputs.udid }}" \
             "build-test/Build/Products/Debug-iphonesimulator/$APP_NAME.app" pictures
+
+      # A simulator left running slowed the upload down to a quarter of an hour.
+      - name: Shut the simulator down
+        if: ${{ !cancelled() }}
+        timeout-minutes: 3
+        continue-on-error: true
+        run: xcrun simctl shutdown all
 
       - name: Upload pictures
         if: ${{ !cancelled() }}

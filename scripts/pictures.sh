@@ -22,7 +22,7 @@ export SIMCTL_CHILD_PICTURE_READY="$READY"
 
 # picture <name> <launch arguments…>
 picture() {
-  local name="$1" pid
+  local name="$1" pid started="$SECONDS"
   shift
   rm -f "$READY"
   xcrun simctl terminate "$UDID" "$ID" 2>/dev/null || true
@@ -42,7 +42,16 @@ picture() {
     echo "::error::ekran nie otworzył się w półtorej minuty: $name"
     exit 1
   fi
-  echo "$name, od początku $SECONDS s"
+  # Seconds since the start; the app's processor share, memory (KB) and processor time.
+  echo "$name, $SECONDS s, $(ps -o %cpu=,rss=,time= -p "$pid" || true)" | tee -a "$OUT/pomiar.txt"
+  ps -Ao %cpu,rss,time,comm -r | head -9 >> "$OUT/pomiar.txt" || true
+  if [ $((SECONDS - started)) -gt 45 ]; then
+    sample "$pid" 2 -file "$OUT/$name-sample.txt" >/dev/null 2>&1 || true
+  fi
+  if [ "$SECONDS" -gt 600 ]; then
+    echo "::error::zdjęcia trwają ponad 10 minut, ostatnie: $name"
+    exit 1
+  fi
 }
 
 look() {
